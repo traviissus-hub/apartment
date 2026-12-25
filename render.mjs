@@ -1,6 +1,6 @@
 // Loads index.html in render mode and saves the current apartment frame as a PNG.
 import { chromium } from 'playwright';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { copyFileSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { pathToFileURL } from 'url';
 import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
@@ -38,10 +38,19 @@ copyFileSync('public/loop/0.png', 'public/apartment.png');
 // and it stands on its side with the logo end on the right.
 // An empty .kitchen or .night file marks the frames that need the clock on them, black on white or white on black.
 rmSync('kindle-frames', { recursive: true, force: true });
+// Many beats look the same (he alternates between a few poses), so each picture is stored once and its repeats are links to it.
+const stored = new Map();
 for (const [dir, list] of Object.entries({ intro, loop })) {
   mkdirSync(`kindle-frames/${dir}`, { recursive: true });
-  await Promise.all(list.map((f, i) =>
-    sharp(Buffer.from(f.split(',')[1], 'base64')).removeAlpha().rotate(90).toColourspace('b-w').png().toFile(`kindle-frames/${dir}/${i}.png`)));
+  const fresh = [], links = [];
+  list.forEach((f, i) => {
+    const file = `kindle-frames/${dir}/${i}.png`;
+    if (stored.has(f)) links.push([stored.get(f), file]);
+    else { stored.set(f, file); fresh.push([f, file]); }
+  });
+  await Promise.all(fresh.map(([f, file]) =>
+    sharp(Buffer.from(f.split(',')[1], 'base64')).removeAlpha().rotate(90).toColourspace('b-w').png({ compressionLevel: 9 }).toFile(file)));
+  links.forEach(([from, to]) => linkSync(from, to));
 }
 for (const [dir, list] of Object.entries(kitchen)) list.forEach((k, i) => k && writeFileSync(`kindle-frames/${dir}/${i}.${k}`, ''));
 mkdirSync('kindle-frames/clock');
