@@ -2,12 +2,13 @@
 import { chromium } from 'playwright';
 import { copyFileSync, mkdirSync, writeFileSync } from 'fs';
 import { pathToFileURL } from 'url';
+import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import sharp from 'sharp';
 
 const seed = process.env.SEED || '7';
 const now = Date.now();
-const url = pathToFileURL(process.cwd() + '/index.html').href + `?render=1&seed=${seed}&t=${now}`;
+const url = pathToFileURL(process.cwd() + '/index.html').href + `?render=1&seed=${seed}&t=${now}` + (process.env.TOUR === '1' ? '&tour=1' : '');
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage();
@@ -22,7 +23,9 @@ for (const [dir, list] of Object.entries({ intro, loop })) {
   mkdirSync(`public/${dir}`, { recursive: true });
   list.forEach((f, i) => writeFileSync(`public/${dir}/${i}.png`, Buffer.from(f.split(',')[1], 'base64')));
 }
-const info = `id ${now}\nintro ${intro.length}\nloop ${loop.length}\nms ${ms}\n`;
+// The id only changes when the pictures do, so the Kindle doesn't start over for nothing.
+const id = createHash('sha1').update(JSON.stringify({ intro, loop, ms })).digest('hex').slice(0, 12);
+const info = `id ${id}\nintro ${intro.length}\nloop ${loop.length}\nms ${ms}\n`;
 writeFileSync('public/frames.txt', info);
 copyFileSync('public/loop/0.png', 'public/apartment.png');
 

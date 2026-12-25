@@ -28,6 +28,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node render.mjs
         env:
+          TOUR: '1'   # beta mode: always home, doing everything in turn. Remove this line for his real life
           TZ: America/New_York   # so his day and night match yours
       - uses: actions/upload-pages-artifact@v3
         with:

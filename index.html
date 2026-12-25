@@ -128,6 +128,12 @@ function frame(t){const dt=Math.min(.1,(t-last)/1e3||0);last=t;if(speed){if(sett
  const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat=s;move(speed>2?PACE*3:PACE);draw()}if(t-ui>400){ui=t;panel()}if(t-sv>4000){sv=t;save()}requestAnimationFrame(frame)}
 function start(d){
  if(RENDER){const rc=$('room');rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
+  if(P.has('tour')){
+   // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
+   const loop=[],shot=()=>{draw();loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();
+   for(const [k,beats] of [['sit',24],['cook',24],['idle',8],['shower',24],['sleep',24],['sit',0]]){
+    act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot()}
+   window.__frames={intro:[],loop,ms:BEAT};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
   const shot=()=>{draw();return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot())}}
   for(beat=0;beat<LOOP;beat++)loop.push(shot());window.__frames={intro,loop,ms:BEAT};document.title='ready';return}
