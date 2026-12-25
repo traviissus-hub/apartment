@@ -76,13 +76,13 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
   if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}
   else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
  else{const t=p==='stand'&&f;hd(-139,13,t?3:0);ln(0,-123,0,-64);ln(0,-64,-12,0);if(t)ln(0,-64,15,-34,13,-7);else ln(0,-64,12,0);
-  if(p==='reach'){ln(0,-116,20,o.f?-102:-110);ln(0,-116,-13,-73)}else if(p==='water'){ln(0,-116,-13,-73);ln(0,-116,20,-128,20,-166);bx(8,-184,20,18);ln(28,-172,40,-182)}
+  if(p==='reach'){ln(0,-116,20,o.f?-102:-110);ln(0,-116,-13,-73)}else if(p==='water'){ln(0,-116,-13,-73);ln(0,-116,22,-106,30,-132);bx(22,-150,17,16);ln(39,-140,47,-148)}
   else if(p==='eat'){ln(0,-116,-13,-73);const y=o.f?-124:-98;ln(0,-116,17,-100,o.f?15:26,y);if(!H)bx(o.f?14:25,y-9,8,8,B,0)}
   else if(p==='use'){ln(0,-116,20,-85+f*6);ln(0,-116,19,-73-f*6)}else{ln(0,-116,-15,-73);ln(0,-116,15,-73)}}
  c.restore()}
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
-const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:318,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=72;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:326,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
 const snap=()=>{vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
@@ -100,7 +100,7 @@ const wall=()=>{const{x,y,r}=CLOCK;ci(x,y,r);if(clock===null)return;const d=new 
  hand=(a,l)=>ln(x,y,x+Math.sin(a)*l,y-Math.cos(a)*l);hand(m*Math.PI/30,15);hand(h*Math.PI/6,9)};
 // two small clouds cross the window x,y,w,h, then the sky is clear for a while. sky counts beats without restarting when he does something new
 const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t=sky%LOOP;
- for(const[at,dy,z]of[[0,28,1],[26,46,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
+ for(const[at,dy,z]of[[0,26,1],[32,42,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
   const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
  c.restore()};
 // the plant at growth g (0 to 5): leaves point up when it's happy and hang down when it's thirsty
@@ -121,8 +121,8 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  // kitchen: front door, counter + sink, fridge
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
-// window over the sink, with the plant on its sill
- bx(302,F-240,88,100);clouds(304,F-238,84,96);ln(296,F-140,396,F-140);plant(372,F-142,st.plant.g,thirsty());
+// window right over the sink and as wide as the countertop, with the plant on its sill
+ bx(244,F-204,158,98);clouds(246,F-202,154,94);plant(384,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
  else{bx(404,F-182,60,182);ln(404,F-120,464,F-120);ln(416,F-150,416,F-126)}
@@ -141,7 +141,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'?'sit':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
   if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={flip:ck||ps==='reach'||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:ps==='reach'?vis.flick-1:pf};
    if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*2,32,B,0)}guy(gx,F,ps,o)}}
- if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-178+(q+i)%3*7,362+i*5,F-174+(q+i)%3*7)}
+ if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(376+i*5,F-146+(q+i)%3*7,376+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
  if(k==='sit'&&here)for(let i=0;i<b%4;i++)ci(vis.x-9+i*14,F-142,4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=912-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
