@@ -51,11 +51,13 @@ function decide(){const h=hr(),n=st.n,late=h>=22.3||h<6.3,day=h>=8&&h<21,c=[],a=
  if(!late&&R()<.25)a((100-st.plant.w)*.65,()=>go('water',10));
  if(day&&!DEMO)a((100-n.fun)*.6,()=>leave('walk',40+R()*50));
  if(h>10&&h<21.5&&!DEMO)a((100-n.social)*1.05,()=>leave('friends',120+R()*200));
+ // half the time the phone rings, and half the time he makes the call
+ if(h>9&&h<21&&R()<.4)a((100-n.social)*1.3,()=>R()<.5?go('ring',5):go('talk',15+R()*20));
  c.sort((x,y)=>y[0]-x[0])[0][1]()}
 function finish(){const k=st.act.k,n=st.n;const night=hr()>=21.5||hr()<5;
- if(k==='browse')return go(night||R()<.5?'couch':'upright',45);if(k==='couch'&&night)return go('doze',50+R()*70);if(k==='doze')return bed(hr());if(k==='cook')return go('dinner',20);
+ if(k==='browse')return go(night||R()<.5?'couch':'upright',45);if(k==='couch'&&night)return go('doze',50+R()*70);if(k==='doze')return bed(hr());if(k==='cook')return go('dinner',20);if(k==='ring')return go('talk',15+R()*20);
  if(st.out){st.out=0;st.carry='';if(k==='work')st.carry='case';if(k==='shop'){st.groc+=6;st.carry='bag'}if(k==='friends')n.social=cl(n.social+60);return go('idle',5)}
- if(k==='dinner')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
+ if(k==='dinner')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='talk')n.social=cl(n.social+40);if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
 function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep'||k==='doze';
  n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({couch:.9,upright:.9,walk:2.4,friends:.9}[k]||0)-.4;n.social-=.13;n.clean-=.26;
  if(k==='work'&&n.food<50)n.food=80;if(k==='friends'&&n.food<50)n.food=85;
@@ -84,6 +86,8 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
  // sitting straight on the sofa, facing us, with the book or with his dinner
  else if(p==='front'||p==='dinner'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);
   if(p==='front'){ln(-20,-70,0,-98,20,-70);book(0,-64)}else{ln(0,-98,-22,-82,-12,-70);if(f)ln(0,-98,26,-88,9,-106);else ln(0,-98,24,-80,9,-76);bowl(0,-72)}}
+ // on the phone: receiver at his ear, and the other hand moves while he talks
+ else if(p==='talk'){hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,20,-108,18,-130);ln(14,-150,18,-150,18,-128,14,-128);f?ln(0,-116,-14,-98,-24,-112):ln(0,-116,-14,-96,-20,-82)}
  else if(p==='walk'){const u=o.f&1?-3:0;hd(-139+u,13,3);ln(1,-123+u,0,-64+u);
   if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);if(!o.carry){ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}}
   else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);if(!o.carry){ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
@@ -96,7 +100,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
 // Rooms from left to right: kitchen, living room, bedroom.
-const SP={sleep:1285,shower:1540,browse:846,couch:674,doze:674,upright:647,dinner:733,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:1285,shower:1540,browse:846,couch:674,doze:674,upright:647,dinner:733,cook:306,idle:210,ring:210,talk:190,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const ROOMS=3,roomAt=x=>cl(Math.floor(x/RW),0,ROOMS-1);
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
@@ -118,8 +122,10 @@ const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t
  for(const[at,dy,z]of[[0,26,1],[32,42,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
   const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
  c.restore()};
-// the wall phone: a handset hung on the side of its base, and a cord that loops down and back up
-const phone=(x,y)=>{c.beginPath();c.moveTo(x,y+30);c.bezierCurveTo(x,y+58,x+16,y+58,x+16,y+26);c.stroke();bx(x,y,22,26);bx(x-5,y-4,10,34)};
+// the wall phone: a receiver resting on a small box, with a bit of cord. ring shakes it; when it's used the receiver is in his hand
+const PHONE={x:140,y:FY-168},phone=(ring,used)=>{const{x,y}=PHONE,u=ring&&beat&1?-3:0;
+ bx(x-8,y+8,16,14);if(!used){ln(x-14,y+8+u,x-14,y+u,x+14,y+u,x+14,y+8+u);c.beginPath();c.moveTo(x,y+22);c.bezierCurveTo(x-2,y+34,x+12,y+30,x+10,y+44);c.stroke()}
+ if(ring&&beat&1)for(const d of[-1,1])ln(x+d*21,y-5,x+d*28,y-11)};
 // the house plant by the front door: three leaves in a pot
 const houseplant=(x,y)=>{y-=28;for(const[x1,y1,x2,y2,tx,ty]of[[-30,-22,-6,-34,-29,-42],[30,-22,6,-34,29,-42],[-15,-34,15,-34,0,-66]]){
  c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+x1,y+y1,x+tx,y+ty);c.quadraticCurveTo(x+x2,y+y2,x,y);c.fillStyle=W;c.fill();c.stroke()}
@@ -156,7 +162,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
- houseplant(148,F);phone(126,F-172);
+ houseplant(148,F);phone(k==='ring'&&here,k==='talk'&&here);
  bx(254,F-204,134,98);clouds(256,F-202,130,94);plant(370,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
@@ -174,11 +180,15 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  // bed, drawn facing right and mirrored so his head is by the wall
  const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*ROOMS,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
  if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
- if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='couch'?'lie':k==='upright'?'front':k==='doze'||k==='dinner'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
-  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner',flip:ck||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:ps==='doze'?br/2:pf};
+ if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='couch'?'lie':k==='upright'?'front':k==='doze'||k==='dinner'||k==='talk'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
+  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner',flip:ck||ps==='talk'||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:ps==='doze'?br/2:pf};
    guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'||ps==='doze'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}guy(gx,F,ps,o)}}
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
+ if(k==='ring'&&here&&pf){ln(vis.x,F-176,vis.x,F-166);bx(vis.x-2,F-162,4,4,B,0)}
+ // the cord stretches to him, and he takes turns talking and listening
+ if(k==='talk'&&here){const q=b%12;c.beginPath();c.moveTo(PHONE.x,PHONE.y+22);c.quadraticCurveTo(PHONE.x+12,PHONE.y+66,vis.x-18,F-128);c.stroke();
+  if(q<8){bx(206,F-190,38,20);ln(208,F-168,204,F-160,214,F-170);for(let i=0;i<=q%3;i++)bx(213+i*10,F-182,4,4,B,0)}}
  const dots={couch:[82,142],upright:[14,146]}[k];if(dots&&here)for(let i=0;i<b%4;i++)ci(vis.x-dots[0]+i*14,F-dots[1],4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=1412-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
  if(k==='doze'&&here)floaters(q=>{const z=Math.min(q,9),x=616+z*15,y=F-130-z*3-(z&1)*3,n=8+z*1.2;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
@@ -190,7 +200,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  if(rm===1&&$('art').naturalWidth){const X=vc.canvas.width/buf.width,Y=vc.canvas.height/buf.height,x=Math.round(ART.x*X),y=Math.round(ART.y*Y);vc.drawImage(art(Math.round((ART.x+ART.w)*X)-x,Math.round((ART.y+ART.h)*Y)-y,vis.lit),x,y)}}
 
 // ---------- page
-let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
+let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',ring:'The phone is ringing.',talk:'On the phone.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
 const press=(id,a,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset[a]===v)};
 const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.out&&!vis.on?'Nobody home.':vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[st.act.k]}`;
 const KEY='stick-apartment-2',save=()=>{try{localStorage.setItem(KEY,JSON.stringify({st,speed}))}catch{}};
@@ -204,7 +214,7 @@ function start(d){
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
    const pose=R()<.5?'couch':'upright',loop=[],shot=()=>{sky++;draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sleep');snap();st.plant={g:3,w:10};
-   for(const [k,beats] of [['sleep',12],['browse',8],[pose,24],['cook',24],['dinner',20],['water',12],['idle',8],['shower',24],['browse',8],['couch',20],['doze',22],['sleep',18],['snack',18],['sleep',0]]){
+   for(const [k,beats] of [['sleep',12],['browse',8],[pose,24],['cook',24],['dinner',20],['water',12],['idle',8],['ring',8],['talk',24],['shower',24],['browse',8],['couch',20],['doze',22],['sleep',18],['snack',18],['sleep',0]]){
     act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot();if(k==='water')st.plant.w=100}
    window.__frames={intro:[],loop,ms:BEAT,kitchen,key:'tour'+pose};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
