@@ -2,6 +2,8 @@
 import { chromium } from 'playwright';
 import { copyFileSync, mkdirSync, writeFileSync } from 'fs';
 import { pathToFileURL } from 'url';
+import { execFileSync } from 'child_process';
+import sharp from 'sharp';
 
 const seed = process.env.SEED || '7';
 const now = Date.now();
@@ -20,8 +22,19 @@ for (const [dir, list] of Object.entries({ intro, loop })) {
   mkdirSync(`public/${dir}`, { recursive: true });
   list.forEach((f, i) => writeFileSync(`public/${dir}/${i}.png`, Buffer.from(f.split(',')[1], 'base64')));
 }
-writeFileSync('public/frames.txt', `id ${now}\nintro ${intro.length}\nloop ${loop.length}\nms ${ms}\n`);
+const info = `id ${now}\nintro ${intro.length}\nloop ${loop.length}\nms ${ms}\n`;
+writeFileSync('public/frames.txt', info);
 copyFileSync('public/loop/0.png', 'public/apartment.png');
+
+// The same frames for the Kindle, in one download: gray, and turned a quarter turn because its screen is upright
+// and it stands on its side with the logo end on the right.
+for (const [dir, list] of Object.entries({ intro, loop })) {
+  mkdirSync(`kindle-frames/${dir}`, { recursive: true });
+  await Promise.all(list.map((f, i) =>
+    sharp(Buffer.from(f.split(',')[1], 'base64')).removeAlpha().rotate(90).toColourspace('b-w').png().toFile(`kindle-frames/${dir}/${i}.png`)));
+}
+writeFileSync('kindle-frames/frames.txt', info);
+execFileSync('tar', ['-czf', 'public/frames.tar.gz', '-C', 'kindle-frames', 'frames.txt', 'intro', 'loop']);
 
 // A tiny viewer page so you can watch it in a normal browser too.
 writeFileSync('public/index.html',

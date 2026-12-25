@@ -17,3 +17,10 @@ Kindle shows as its screensaver.
 
 Change `SEED` in the workflow to get a different guy. Everything is pure black
 and white so it looks right on e-ink.
+
+## Kindle
+- `kindle/apartment.sh` is the player. It goes in the Kindle's `documents` folder, where the jailbreak
+  shows it as a book called **Apartment**. It downloads `frames.tar.gz`, plays it full screen, and looks
+  for new frames every 5 minutes. Tap the screen to go back to the normal Kindle.
+- It also needs `ca.pem` (Mozilla's certificate list) in an `apartment` folder on the Kindle, and leaves
+  its `log.txt` there.
