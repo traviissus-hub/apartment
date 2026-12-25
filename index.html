@@ -118,9 +118,8 @@ const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t
  for(const[at,dy,z]of[[0,26,1],[32,42,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
   const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
  c.restore()};
-// the wall phone: a handset hung beside the keypad, and a curly cord that loops down and back up
-const phone=(x,y)=>{c.beginPath();c.moveTo(x+1,y+50);for(const[u,v]of[[7,54],[-4,60],[7,66],[-4,72],[4,80]])c.lineTo(x+u,y+v);c.quadraticCurveTo(x+14,y+90,x+20,y+76);c.lineTo(x+24,y+46);c.stroke();
- bx(x,y,32,46);bx(x-5,y-4,12,54);const q=RW/buf.width,X=Math.round((x+13)/q),Y=Math.round((y+13)/q);for(let i=0;i<6;i++)bx((X+(i&1)*4)*q,(Y+(i>>1)*4)*q,2*q,2*q,B,0)};
+// the wall phone: a handset hung on the side of its base, and a cord that loops down and back up
+const phone=(x,y)=>{c.beginPath();c.moveTo(x,y+30);c.bezierCurveTo(x,y+58,x+16,y+58,x+16,y+26);c.stroke();bx(x,y,22,26);bx(x-5,y-4,10,34)};
 // the house plant by the front door: three leaves in a pot
 const houseplant=(x,y)=>{y-=28;for(const[x1,y1,x2,y2,tx,ty]of[[-30,-22,-6,-34,-29,-42],[30,-22,6,-34,29,-42],[-15,-34,15,-34,0,-66]]){
  c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+x1,y+y1,x+tx,y+ty);c.quadraticCurveTo(x+x2,y+y2,x,y);c.fillStyle=W;c.fill();c.stroke()}
@@ -157,7 +156,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
- houseplant(148,F);phone(121,F-186);
+ houseplant(148,F);phone(126,F-172);
  bx(254,F-204,134,98);clouds(256,F-202,130,94);plant(370,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
