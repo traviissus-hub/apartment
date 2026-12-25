@@ -66,12 +66,15 @@ function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep';
 const vc=$('room').getContext('2d'),B='#000',G='#fff',LG='#fff',W='#fff',RW=500,FY=343,LW=4;
 const buf=document.createElement('canvas');buf.width=256;buf.height=192;const c=buf.getContext('2d');
 const ln=(...p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()},bx=(x,y,w,h,f=W,l=1)=>{c.fillStyle=f;c.fillRect(x,y,w,h);if(l){c.lineWidth=LW;c.strokeRect(x,y,w,h)}},ci=(x,y,r,f=W,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill();if(l){c.lineWidth=LW;c.stroke()}};
+// open book: two pages meeting at the spine
+const book=(x,y)=>{c.fillStyle=W;c.beginPath();c.moveTo(x-20,y-16);c.lineTo(x,y-8);c.lineTo(x+20,y-16);c.lineTo(x+20,y+8);c.lineTo(x,y+16);c.lineTo(x-20,y+8);c.closePath();c.fill();c.stroke();ln(x,y-8,x,y+16)};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
  const H=o.halo,f=o.f?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
  const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
  if(p==='sit'){hd(-112,13,5);ln(0,-98,0,-42);ln(0,-42,28,-42,28,0);ln(0,-88,11,-57,28,-60);
-  // open book: two pages meeting at the spine
-  c.fillStyle=W;c.beginPath();c.moveTo(18,-90);c.lineTo(38,-82);c.lineTo(58,-90);c.lineTo(58,-66);c.lineTo(38,-58);c.lineTo(18,-66);c.closePath();c.fill();c.stroke();ln(38,-82,38,-58)}
+  book(38,-74)}
+ // stretched out on the sofa: head on one arm, a foot on the other, one knee up
+ else if(p==='lie'){hd(-75,13,-86);if(H)ln(-66,-82,-20,-82);ln(-74,-69,-12,-52,88,-65);ln(-12,-52,18,-88,38,-46);ln(-60,-65,-42,-70,-30,-86);book(-30,-98)}
  else if(p==='walk'){const u=o.f&1?-3:0;hd(-139+u,13,3);ln(1,-123+u,0,-64+u);
   if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}
   else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
@@ -83,7 +86,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
 // Rooms from left to right: kitchen, living room, bedroom.
-const SP={sleep:1285,shower:1540,sit:1178,browse:846,couch:638,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:1285,shower:1540,sit:1178,browse:846,couch:690,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const ROOMS=3,roomAt=x=>cl(Math.floor(x/RW),0,ROOMS-1);
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
@@ -110,7 +113,7 @@ const houseplant=(x,y)=>{y-=28;for(const[x1,y1,x2,y2,tx,ty]of[[-30,-22,-6,-34,-2
  c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+x1,y+y1,x+tx,y+ty);c.quadraticCurveTo(x+x2,y+y2,x,y);c.fillStyle=W;c.fill();c.stroke()}
  bx(x-15,y,30,28)};
 // the sofa, seen from the front: a back, two seat cushions and two arms
-const sofa=(x,y)=>{bx(x+14,y-84,172,48);bx(x+14,y-42,172,30);ln(x+100,y-42,x+100,y-12);for(const a of[x,x+178])bx(a,y-58,22,58)};
+const sofa=(x,y,back=1)=>{if(back)bx(x+14,y-84,172,48);bx(x+14,y-42,172,30);ln(x+100,y-42,x+100,y-12);for(const a of[x,x+178])bx(a,y-58,22,58)};
 // the bookshelf: a few books on each shelf. While he's choosing, one of them slides out and back
 const bookshelf=(x,y,busy)=>{bx(x,y-178,84,178);for(const[i,books]of[[[8,30],[20,24],[56,30]],[[8,26],[38,30],[50,30]],[[8,30],[20,30],[62,24]],[[32,26],[44,30],[56,22]]].entries()){
  const f=y-134+i*44;if(i<3)ln(x,f,x+84,f);for(const[u,h]of books)bx(x+u,f-h,12,h)}
@@ -153,12 +156,12 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  // bed, drawn facing right and mirrored so his head is by the wall
  const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*ROOMS,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
  if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
- if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'||k==='couch'?'sit':k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
+ if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'?'sit':k==='couch'?'lie':k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
   if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={flip:ck||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:pf};
-   if(k!=='sit'||ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0)}guy(gx,F,ps,o)}}
+   if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}}guy(gx,F,ps,o)}}
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
- if((k==='sit'||k==='couch')&&here)for(let i=0;i<b%4;i++)ci(vis.x-9+i*14,F-142,4,B,0);
+ if((k==='sit'||k==='couch')&&here)for(let i=0;i<b%4;i++)ci(vis.x-(k==='sit'?9:94)+i*14,F-(k==='sit'?142:104),4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=1412-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
  if(k==='shower'&&here)floaters(q=>{const z=Math.min(q,9),x=1510-z*10,y=F-120-z*10+(z&1)*4,n=6+z;q<10?ci(x,y,n):q===10&&pop(x,y,9)});
  if(!vis.on||roomAt(vis.x)!==rm){const a=b*Math.PI/6,x=rm*RW+250+Math.cos(a)*120,y=F-225+Math.sin(a*2)*45+(b&1)*10;ci(x,y,4,B,0);b&1?ln(x-8,y-8,x,y,x+8,y-8):ln(x-9,y,x+9,y)}
