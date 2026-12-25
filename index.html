@@ -118,6 +118,9 @@ const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t
  for(const[at,dy,z]of[[0,26,1],[32,42,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
   const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
  c.restore()};
+// the wall phone: a handset hung beside the keypad, and a curly cord that loops down and back up
+const phone=(x,y)=>{c.beginPath();c.moveTo(x+1,y+50);for(const[u,v]of[[7,54],[-4,60],[7,66],[-4,72],[4,80]])c.lineTo(x+u,y+v);c.quadraticCurveTo(x+14,y+90,x+20,y+76);c.lineTo(x+24,y+46);c.stroke();
+ bx(x,y,32,46);bx(x-5,y-4,12,54);const q=RW/buf.width,X=Math.round((x+13)/q),Y=Math.round((y+13)/q);for(let i=0;i<6;i++)bx((X+(i&1)*4)*q,(Y+(i>>1)*4)*q,2*q,2*q,B,0)};
 // the house plant by the front door: three leaves in a pot
 const houseplant=(x,y)=>{y-=28;for(const[x1,y1,x2,y2,tx,ty]of[[-30,-22,-6,-34,-29,-42],[30,-22,6,-34,29,-42],[-15,-34,15,-34,0,-66]]){
  c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+x1,y+y1,x+tx,y+ty);c.quadraticCurveTo(x+x2,y+y2,x,y);c.fillStyle=W;c.fill();c.stroke()}
@@ -139,7 +142,7 @@ let glow=null;const fridgeGlow=()=>{if(glow)return glow;const m=document.createE
 const zed=(x,y,s)=>ln(x,y,x+s,y,x,y+s,x+s,y+s);
 // The painting over the sofa is a real picture, drawn sharp on top of the blocky room. The Kindle's quick refresh only does
 // black and white, so for the Kindle its greys become fine dots. With the light off it's darker, not inverted.
-const ART={x:582,y:49,w:216,h:122},arts={};
+const ART={x:50,y:31,w:94,h:53},arts={}; // in blocks, from the room's top left
 const art=(w,h,lit)=>{const id=[w,h,lit]+'';if(arts[id])return arts[id];const m=document.createElement('canvas');m.width=w;m.height=h;const g=m.getContext('2d');g.imageSmoothingQuality='high';g.drawImage($('art'),0,0,w,h);
  const im=g.getImageData(0,0,w,h),d=im.data,v=new Float32Array(w*h);for(let i=0;i<v.length;i++){const q=d[i*4]/255;v[i]=255*(lit?q:q**1.5*.55)}
  for(let i=0;i<v.length;i++){let q=v[i];if(RENDER){const x=i%w,e=q-(q=q<128?0:255);if(x<w-1)v[i+1]+=e*7/16;if(x)v[i+w-1]+=e*3/16;v[i+w]+=e*5/16;if(x<w-1)v[i+w+1]+=e/16}d[i*4]=d[i*4+1]=d[i*4+2]=q}
@@ -154,7 +157,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
- houseplant(148,F);
+ houseplant(148,F);phone(121,F-186);
  bx(254,F-204,134,98);clouds(256,F-202,130,94);plant(370,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
@@ -165,7 +168,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
   // wisps of steam grow out of the pot, rise and shrink away
   for(let i=0;i<3;i++){const q=(b+i*2)%6,x=260+i*13,y=F-102-q*7,h=[7,12,16,16,11,6][q],w=q&1?7:-7;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+w,y-h/2,x,y-h);c.quadraticCurveTo(x-w,y-h*1.5,x,y-h*2);c.stroke()}}
  // living room: sofa and bookshelf
- bx(ART.x,ART.y,ART.w,ART.h);sofa(590,F);bookshelf(872,F,k==='browse'&&here);
+ sofa(590,F);bookshelf(872,F,k==='browse'&&here);
  // light switch by the bedroom doorway
  bx(1060,F-113,8,14);
  // bedroom: just the bed. The bathroom is out of view, so he is off screen while he showers
@@ -185,8 +188,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  // pure black and white, inverted while the light is off
  const id=c.getImageData(0,0,buf.width,buf.height),d=id.data,lamp=snack?fridgeGlow():null;for(let i=0;i<d.length;i+=4){const v=d[i]<128===(vis.lit||!!lamp&&lamp[i+3]>127)?0:255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}c.putImageData(id,0,0);
  vc.setTransform(1,0,0,1,0,0);vc.imageSmoothingEnabled=false;vc.drawImage(buf,0,0,vc.canvas.width,vc.canvas.height);
- // the picture fills the blocks inside its frame
- if(rm===1&&$('art').naturalWidth){const X=vc.canvas.width/buf.width,Y=vc.canvas.height/buf.height,x=Math.round(43*X),y=Math.round(26*Y);vc.drawImage(art(Math.round(152*X)-x,Math.round(87*Y)-y,vis.lit),x,y)}}
+ if(rm===1&&$('art').naturalWidth){const X=vc.canvas.width/buf.width,Y=vc.canvas.height/buf.height,x=Math.round(ART.x*X),y=Math.round(ART.y*Y);vc.drawImage(art(Math.round((ART.x+ART.w)*X)-x,Math.round((ART.y+ART.h)*Y)-y,vis.lit),x,y)}}
 
 // ---------- page
 let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
