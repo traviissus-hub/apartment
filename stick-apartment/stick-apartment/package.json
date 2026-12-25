@@ -1,0 +1,10 @@
+{
+  "name": "stick-apartment",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Renders the stick-figure apartment to a PNG for a Kindle screensaver.",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

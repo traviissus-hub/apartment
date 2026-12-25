@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stick figure apartment</title>
+<meta name="claude:search" content="A life simulation of a stick figure who lives by himself in a bare two-room apartment, drawn in black, white and grey on a landscape e-reader screen, one room at a time. You watch him sleep, cook, wash, and come and go, and can speed up time. Similar to a virtual pet or a tiny Sims.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5a9ba,#3b1427);--ink:light-dark(#1d0d14,#ffe6ec);--card:light-dark(#fff,#54213a);--line:light-dark(#1d0d14,#ffb9c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1{font:400 42px/1.05 "Patrick Hand",cursive;margin:0}
+button{font:600 16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+main{max-width:860px;margin:auto;padding:24px 16px 40px}
+#now{font:24px/1.2 "Patrick Hand",cursive;margin:6px 0 16px}
+.dev{background:#222;border-radius:22px;padding:4% 11% 4% 4%;box-shadow:0 10px 0 #0004}
+.dev canvas{display:block;width:100%;aspect-ratio:4/3;background:#eee;border-radius:3px;image-rendering:pixelated}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.dev+.row{margin-top:26px}
+</style></head><body>
+<main>
+<h1>Stick figure apartment</h1>
+<p id="now"></p>
+<div class="dev"><canvas id="room" width="800" height="600" role="img" aria-label="One room of the apartment"></canvas></div>
+<div class="row" id="rooms"><button data-r="-1">Follow him</button><button data-r="0">Kitchen</button><button data-r="1">Bedroom</button></div>
+<div class="row" id="speeds"><button data-v="0">Real time</button><button data-v="2">Minutes fly by</button><button data-v="30">Days fly by</button></div>
+</main>
+<script>{
+const $=i=>document.getElementById(i),cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),MIN=6e4,DAY=864e5;
+const P=new URLSearchParams(location.search),RENDER=P.has('render'),SEED=+P.get('seed')||0,RT=+P.get('t')||0;
+function mul(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R=SEED?mul(SEED):Math.random;const NOW=()=>RENDER&&RT?RT:Date.now(),DEMO=!RENDER;
+// ---------- his life. One tick is 5 minutes.
+let st;
+const fresh=t=>({v:2,t,n:{food:70,rest:80,fun:55,social:60,clean:75},act:{k:'idle',u:t},out:0,groc:3,carry:'',worked:''});
+const D=()=>new Date(st.t),hr=()=>{const d=D();return d.getHours()+d.getMinutes()/60},wk=()=>D().getDay()%6!==0;
+const go=(k,m)=>st.act={k,u:st.t+m*MIN},leave=(k,m)=>{st.out=1;go(k,m);st.carry=k==='work'?'case':''};
+const mood=()=>Object.values(st.n).reduce((a,b)=>a+b)/5;
+function decide(){const h=hr(),n=st.n,late=h>=22.3||h<6.3,day=h>=8&&h<21,c=[],a=(s,f)=>c.push([s+R()*14,f]),today=D().toDateString();
+ if(DEMO)st.groc=5;
+ if(!DEMO&&wk()&&h>=7.5&&h<9.5&&st.worked!==today){st.worked=today;return leave('work',(17+R()*1.6-h)*60)}
+ a((100-n.rest)*1.1+(late?65:-55),()=>go('sleep',late?((6.4+R()*.8+(wk()?0:2)-h+24)%24)*60:90));
+ if(st.groc>0)a((100-n.food)*1.25,()=>{st.groc--;go('cook',30)});else if(day&&!DEMO)a((100-n.food)*1.2+15,()=>leave('shop',50+R()*40));
+ if(!late)a((100-n.clean)*1.05,()=>go('shower',25));
+ a((100-n.fun)*.5+8,()=>go('sit',45));
+ if(day&&!DEMO)a((100-n.fun)*.6,()=>leave('walk',40+R()*50));
+ if(h>10&&h<21.5&&!DEMO)a((100-n.social)*1.05,()=>leave('friends',120+R()*200));
+ c.sort((x,y)=>y[0]-x[0])[0][1]()}
+function finish(){const k=st.act.k,n=st.n;if(st.out){st.out=0;st.carry='';if(k==='work')st.carry='case';if(k==='shop'){st.groc+=6;st.carry='bag'}if(k==='friends')n.social=cl(n.social+60);return go('idle',5)}
+ if(k==='cook')n.food=cl(n.food+62);if(k==='shower')n.clean=100;decide()}
+function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep';
+ n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({sit:.9,walk:2.4,friends:.9}[k]||0)-.4;n.social-=.13;n.clean-=.26;
+ if(k==='work'&&n.food<50)n.food=80;if(k==='friends'&&n.food<50)n.food=85;
+ for(const x in n)n[x]=cl(n[x]);if(st.t>=st.act.u)finish()}
+
+// ---------- drawing. Each room is RW by 375 units and fills the screen; the floor is at FY.
+const vc=$('room').getContext('2d'),B='#000',G='#fff',LG='#fff',W='#fff',RW=500,FY=343,LW=4;
+const buf=document.createElement('canvas');buf.width=256;buf.height=192;const c=buf.getContext('2d');
+const ln=(...p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()},bx=(x,y,w,h,f=W,l=1)=>{c.fillStyle=f;c.fillRect(x,y,w,h);if(l){c.lineWidth=LW;c.strokeRect(x,y,w,h)}},ci=(x,y,r,f=W,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill();if(l){c.lineWidth=LW;c.stroke()}};
+function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
+ const H=o.halo,f=o.f?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
+ const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
+ if(p==='sit'){hd(-112,13,5);ln(0,-98,0,-42);ln(0,-42,28,-42,28,0);ln(0,-88,11,-57,28,-60);
+  // open book: two pages meeting at the spine
+  c.fillStyle=W;c.beginPath();c.moveTo(18,-90);c.lineTo(38,-82);c.lineTo(58,-90);c.lineTo(58,-66);c.lineTo(38,-58);c.lineTo(18,-66);c.closePath();c.fill();c.stroke();ln(38,-82,38,-58)}
+ else if(p==='walk'){const u=o.f&1?-3:0;hd(-139+u,13,3);ln(1,-123+u,0,-64+u);
+  if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}
+  else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
+ else{const t=p==='stand'&&f;hd(-139,13,t?3:0);ln(0,-123,0,-64);ln(0,-64,-12,0);if(t)ln(0,-64,15,-34,13,-7);else ln(0,-64,12,0);
+  if(p==='reach'){ln(0,-116,20,o.f?-102:-110);ln(0,-116,-13,-73)}else if(p==='use'){ln(0,-116,20,-85+f*6);ln(0,-116,19,-73-f*6)}else{ln(0,-116,-15,-73);ln(0,-116,15,-73)}}
+ c.restore()}
+// One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
+// The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
+const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=12;let look=-1,beat=0,foot=0;
+// flick is 1 while he reaches for the light switch and 2 just after he flips it
+const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep';
+const snap=()=>{vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
+const settled=()=>vis.x===aim()&&vis.on===!st.out&&vis.lit===wantLit()&&!vis.flick;
+function move(by){if(!st.out&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
+ if(vis.flick===1){vis.lit=!vis.lit;vis.flick=2;return}vis.flick=0;
+ const sw=vis.lit!==wantLit(),g=sw?SWITCH:aim(),d=g-vis.x;
+ if(Math.abs(d)<=by){vis.x=g;vis.walk=false;if(sw)vis.flick=1;else if(st.out)vis.on=false}else{vis.dir=Math.sign(d);vis.x+=vis.dir*by;vis.walk=true;foot++}}
+// things that float up and pop, each a third of a loop behind the last, so new ones keep coming: q runs 0 to LOOP-1
+const pop=(x,y,r)=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;ln(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*(r+7),y+Math.sin(a)*(r+7))}};
+const floaters=f=>{for(let i=0;i<3;i++)f((beat+i*4)%LOOP)};
+const zed=(x,y,s)=>ln(x,y,x+s,y,x,y+s,x+s,y+s);
+function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY,b=beat%LOOP,pf=b&1;
+ const rm=look>=0?look:+(vis.x>RW);
+ const SX=c.canvas.width/RW,SY=c.canvas.height/375;c.setTransform(SX,0,0,SY,-rm*RW*SX,0);c.strokeStyle=B;c.lineWidth=LW;c.lineCap='butt';c.fillStyle=W;c.fillRect(0,0,RW*2,375);bx(0,F,RW*2,32,B,0);
+ // wall between the rooms, with an open doorway
+ bx(RW-12,0,24,F-190,B,0);
+ // kitchen: front door, counter + sink, fridge
+ bx(24,F-178,78,178);ci(92,F-84,5,B,0);
+ bx(250,F-96,146,96);bx(244,F-106,158,12);ln(323,F-96,323,F);ln(300,F-106,300,F-128,320,F-128,320,F-120);
+ bx(404,F-182,60,182);ln(404,F-120,464,F-120);ln(416,F-150,416,F-126);
+ if(k==='cook'&&here){bx(256,F-126,34,20,B);
+  // wisps of steam grow out of the pot, rise and shrink away
+  for(let i=0;i<3;i++){const q=(b+i*2)%6,x=260+i*13,y=F-132-q*7,h=[7,12,16,16,11,6][q],w=q&1?7:-7;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+w,y-h/2,x,y-h);c.quadraticCurveTo(x-w,y-h*1.5,x,y-h*2);c.stroke()}}
+ // light switch by the doorway
+ bx(560,F-113,8,14);
+ // bedroom: reading chair, bed. The bathroom is out of view, so he is off screen while he showers
+ ln(656,F-112,656,F);ln(656,F-42,692,F-42,692,F);
+ // bed, drawn facing right and mirrored so his head is by the wall
+ const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*2,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
+ if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
+ if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'?'sit':k==='cook'?'use':k!=='shower'?'stand':0;
+  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={flip:ck||ps==='reach'||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:ps==='reach'?vis.flick-1:pf};
+   if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*2,32,B,0)}guy(gx,F,ps,o)}}
+ // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
+ if(k==='sit'&&here)for(let i=0;i<b%4;i++)ci(vis.x-9+i*14,F-142,4,B,0);
+ if(asleep)floaters(q=>{const z=Math.min(q,9),x=912-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
+ if(k==='shower'&&here)floaters(q=>{const z=Math.min(q,9),x=1010-z*10,y=F-120-z*10+(z&1)*4,n=6+z;q<10?ci(x,y,n):q===10&&pop(x,y,9)});
+ if(!vis.on||(vis.x>RW)!=rm){const a=b*Math.PI/6,x=rm*RW+250+Math.cos(a)*120,y=F-225+Math.sin(a*2)*45+(b&1)*10;ci(x,y,4,B,0);b&1?ln(x-8,y-8,x,y,x+8,y-8):ln(x-9,y,x+9,y)}
+ // pure black and white, inverted while the light is off
+ const id=c.getImageData(0,0,buf.width,buf.height),d=id.data;for(let i=0;i<d.length;i+=4){const v=d[i]<128===vis.lit?0:255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}c.putImageData(id,0,0);
+ vc.setTransform(1,0,0,1,0,0);vc.imageSmoothingEnabled=false;vc.drawImage(buf,0,0,vc.canvas.width,vc.canvas.height)}
+
+// ---------- page
+let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',sit:'Reading.',shower:'In the bathroom.',idle:'Home.'};
+const press=(id,a,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset[a]===v)};
+const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.out&&!vis.on?'Nobody home.':vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[st.act.k]}`;
+const KEY='stick-apartment-2',save=()=>{try{localStorage.setItem(KEY,JSON.stringify({st,speed}))}catch{}};
+function catchUp(){const now=Date.now();if(st.t<now-60*DAY){const s=now-60*DAY-st.t;st.t+=s;st.act.u+=s}while(st.t+5*MIN<=now)tick()}
+$('rooms').onclick=e=>{const b=e.target.closest('button');if(b){press('rooms','r',look=+b.dataset.r);draw()}};
+$('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;if(!v&&speed){st.t=Math.floor(Date.now()/3e5)*3e5;st.act.u=st.t;st.worked=''}speed=v;press('speeds','v',v);save();panel()};
+function frame(t){const dt=Math.min(.1,(t-last)/1e3||0);last=t;if(speed){if(settled())acc+=dt*speed;while(acc>=1&&settled()){acc--;tick()}}else if(Date.now()-st.t>=5*MIN)catchUp();
+ const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat=s;move(speed>2?PACE*3:PACE);draw()}if(t-ui>400){ui=t;panel()}if(t-sv>4000){sv=t;save()}requestAnimationFrame(frame)}
+function start(d){
+ if(RENDER){const rc=$('room');rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
+  // intro: how he got here since the last redraw. loop: what he is doing now.
+  const shot=()=>{draw();return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot())}}
+  for(beat=0;beat<LOOP;beat++)loop.push(shot());window.__frames={intro,loop,ms:BEAT};document.title='ready';return}
+ let s=d?.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(s?.st?.v===2){st=s.st;speed=s.speed??2;if(!speed)catchUp()}else{st=fresh(Math.floor(Date.now()/3e5)*3e5-2*DAY);catchUp();let q=0;while((st.out||st.act.k==='sleep')&&q++<900)tick()}
+ snap();press('rooms','r',-1);press('speeds','v',speed);panel();requestAnimationFrame(frame)}
+const H=window.claude?.hot;H?.snapshot?.(()=>({st,speed}));if(H?.ready)H.ready(start);else start(H?.data??{});
+window.__apt={get st(){return st},tick,draw,vis,aim,snap,move,settled,LOOP,PACE,set beat(v){beat=v},set foot(v){foot=v}};
+}</script></body></html>
