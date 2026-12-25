@@ -82,7 +82,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
  c.restore()}
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
-const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:318,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=12;let look=-1,beat=0,foot=0;
+const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:318,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=72;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
 const snap=()=>{vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
@@ -91,13 +91,18 @@ function move(by){if(!st.out&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
  if(vis.flick===1){vis.lit=!vis.lit;vis.flick=2;return}vis.flick=0;
  const sw=vis.lit!==wantLit(),g=sw?SWITCH:aim(),d=g-vis.x;
  if(Math.abs(d)<=by){vis.x=g;vis.walk=false;if(sw)vis.flick=1;else if(st.out)vis.on=false}else{vis.dir=Math.sign(d);vis.x+=vis.dir*by;vis.walk=true;foot++}}
-// things that float up and pop, each a third of a loop behind the last, so new ones keep coming: q runs 0 to LOOP-1
+// things that float up and pop, each 4 beats behind the last, so new ones keep coming: q runs 0 to 11
 const pop=(x,y,r)=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;ln(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*(r+7),y+Math.sin(a)*(r+7))}};
-const floaters=f=>{for(let i=0;i<3;i++)f((beat+i*4)%LOOP)};
+const floaters=f=>{for(let i=0;i<3;i++)f((beat+i*4)%12)};
 // the clock on the kitchen wall. Its hands move every 5 minutes; clock is the time to show, or null for no hands
 const CLOCK={x:176,y:FY-216,r:20};let clock=null,room=0;
 const wall=()=>{const{x,y,r}=CLOCK;ci(x,y,r);if(clock===null)return;const d=new Date(clock),m=Math.floor(d.getMinutes()/5)*5,h=d.getHours()%12+m/60,
  hand=(a,l)=>ln(x,y,x+Math.sin(a)*l,y-Math.cos(a)*l);hand(m*Math.PI/30,15);hand(h*Math.PI/6,9)};
+// two small clouds cross the window x,y,w,h, then the sky is clear for a while. sky counts beats without restarting when he does something new
+const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t=sky%LOOP;
+ for(const[at,dy,z]of[[0,28,1],[26,46,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
+  const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
+ c.restore()};
 // the plant at growth g (0 to 5): leaves point up when it's happy and hang down when it's thirsty
 const plant=(x,y,g,sad)=>{const n=Math.floor(g),h=12+n*10,t=sad?13:0;bx(x-9,y-14,18,14);y-=14;
  c.beginPath();c.moveTo(x,y);c.lineTo(x,y-h*.6);c.quadraticCurveTo(x,y-h,sad?x+8:x,y-h);if(sad)c.quadraticCurveTo(x+t,y-h,x+t,y-h*.65);c.stroke();
@@ -115,9 +120,9 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(RW-12,0,24,F-190,B,0);
  // kitchen: front door, counter + sink, fridge
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
- bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(300,F-76,300,F-98,320,F-98,320,F-90);
+ bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window over the sink, with the plant on its sill
- bx(302,F-240,88,100);ln(296,F-140,396,F-140);plant(372,F-142,st.plant.g,thirsty());
+ bx(302,F-240,88,100);clouds(304,F-238,84,96);ln(296,F-140,396,F-140);plant(372,F-142,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
  else{bx(404,F-182,60,182);ln(404,F-120,464,F-120);ln(416,F-150,416,F-126)}
@@ -155,17 +160,17 @@ function catchUp(){const now=Date.now();if(st.t<now-60*DAY){const s=now-60*DAY-s
 $('rooms').onclick=e=>{const b=e.target.closest('button');if(b){press('rooms','r',look=+b.dataset.r);draw()}};
 $('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;if(!v&&speed){st.t=Math.floor(Date.now()/3e5)*3e5;st.act.u=st.t;st.worked=''}speed=v;press('speeds','v',v);save();panel()};
 function frame(t){const dt=Math.min(.1,(t-last)/1e3||0);last=t;if(speed){if(settled())acc+=dt*speed;while(acc>=1&&settled()){acc--;tick()}}else if(Date.now()-st.t>=5*MIN)catchUp();
- const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat=s;move(speed>2?PACE*3:PACE);draw()}if(t-ui>400){ui=t;panel()}if(t-sv>4000){sv=t;save()}requestAnimationFrame(frame)}
+ const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat=sky=s;move(speed>2?PACE*3:PACE);draw()}if(t-ui>400){ui=t;panel()}if(t-sv>4000){sv=t;save()}requestAnimationFrame(frame)}
 function start(d){
  if(RENDER){clock=NOW();const rc=$('room'),kitchen={intro:[],loop:[]},mark=()=>room?'':vis.lit?'kitchen':'night';rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
-   const loop=[],shot=()=>{draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();st.plant={g:3,w:10};
+   const loop=[],shot=()=>{sky++;draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();st.plant={g:3,w:10};
    for(const [k,beats] of [['sit',24],['cook',24],['water',12],['idle',8],['shower',24],['sleep',18],['snack',18],['sleep',12],['sit',0]]){
     act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot();if(k==='water')st.plant.w=100}
    window.__frames={intro:[],loop,ms:BEAT,kitchen,key:'tour'};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
-  const shot=to=>{draw();kitchen[to].push(mark());return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot('intro'))}}
+  const shot=to=>{sky++;draw();kitchen[to].push(mark());return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot('intro'))}}
   for(beat=0;beat<LOOP;beat++)loop.push(shot('loop'));window.__frames={intro,loop,ms:BEAT,kitchen,key:st.act.k+st.act.u};document.title='ready';return}
  let s=d?.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
  if(s?.st?.v===2){st={...fresh(s.st.t),...s.st};speed=s.speed??2;if(!speed)catchUp()}else{st=fresh(Math.floor(Date.now()/3e5)*3e5-2*DAY);catchUp();let q=0;while((st.out||st.act.k==='sleep')&&q++<900)tick()}
@@ -177,5 +182,5 @@ window.__clocks=()=>{const rc=$('room'),out=[],day=new Date(2026,0,1).getTime(),
   const id=c.getImageData(0,0,buf.width,buf.height),d=id.data;for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=d[j]<128?0:255;c.putImageData(id,0,0);
   vc.drawImage(buf,0,0,rc.width,rc.height);out.push(rc.toDataURL('image/png'))}
  const left=Math.floor((x-p)*sx),top=Math.floor((y-p)*sy);return{out,rect:{left,top,width:Math.ceil(2*p*sx),height:Math.ceil(2*p*sy)}}};
-window.__apt={get st(){return st},tick,draw,vis,aim,snap,move,settled,LOOP,PACE,set beat(v){beat=v},set foot(v){foot=v}};
+window.__apt={get st(){return st},tick,draw,vis,aim,snap,move,settled,LOOP,PACE,set beat(v){beat=sky=v},set foot(v){foot=v}};
 }</script></body></html>
