@@ -68,16 +68,15 @@ const buf=document.createElement('canvas');buf.width=256;buf.height=192;const c=
 const ln=(...p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()},bx=(x,y,w,h,f=W,l=1)=>{c.fillStyle=f;c.fillRect(x,y,w,h);if(l){c.lineWidth=LW;c.strokeRect(x,y,w,h)}},ci=(x,y,r,f=W,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill();if(l){c.lineWidth=LW;c.stroke()}};
 // the open book from the front: two pages meeting at the spine
 const book=(x,y)=>{c.fillStyle=W;c.beginPath();c.moveTo(x-20,y-16);c.lineTo(x,y-8);c.lineTo(x+20,y-16);c.lineTo(x+20,y+8);c.lineTo(x,y+16);c.lineTo(x-20,y+8);c.closePath();c.fill();c.stroke();ln(x,y-8,x,y+16)};
-// the open book from the side: two covers spread from the spine at x,y, opening toward angle a, with the pages curving up between them
-const bookSide=(x,y,a)=>{const at=(t,l)=>[x+Math.cos(t)*l,y-Math.sin(t)*l],m=at(a,11);c.fillStyle=W;c.beginPath();c.moveTo(x,y);c.lineTo(...at(a-1,27));
- c.quadraticCurveTo(...at(a-.45,24),...m);c.quadraticCurveTo(...at(a+.45,24),...at(a+1,27));c.closePath();c.fill();c.stroke()};
+// the open book from the side, held at x,y: the near cover, the spine, and a sliver of the far cover
+const bookSide=(x,y)=>{c.save();c.translate(x,y);c.rotate(.2);c.fillStyle=W;for(const w of[-26,9]){c.beginPath();c.moveTo(0,0);c.lineTo(0,-34);c.lineTo(w,-42);c.lineTo(w,-8);c.closePath();c.fill();c.stroke()}c.restore()};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
  const H=o.halo,f=o.f?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
  const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
- if(p==='sit'){hd(-112,13,5);ln(0,-98,0,-42);ln(0,-42,28,-42,28,0);ln(0,-88,11,-57,28,-60);
-  bookSide(36,-61,1.65)}
- // stretched out on the sofa: head on one arm, a foot on the other, one knee up
- else if(p==='lie'){hd(-75,13,-86);if(H)ln(-66,-82,-20,-82);ln(-74,-69,-12,-52,88,-65);ln(-12,-52,18,-88,38,-46);ln(-60,-65,-32,-74,-32,-98);bookSide(-54,-118,4.71)}
+ if(p==='sit'){hd(-112,13,5);ln(0,-98,0,-42);ln(0,-42,28,-42,28,0);ln(0,-88,13,-57,38,-58);
+  bookSide(40,-58)}
+ // along the sofa: leaning back on the arm with his knees up and the book against them
+ else if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84)}
  // sitting straight on the sofa, facing us
  else if(p==='front'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);ln(-20,-70,0,-98,20,-70);book(0,-64)}
  else if(p==='walk'){const u=o.f&1?-3:0;hd(-139+u,13,3);ln(1,-123+u,0,-64+u);
@@ -91,7 +90,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
 // Rooms from left to right: kitchen, living room, bedroom.
-const SP={sleep:1285,shower:1540,sit:1178,browse:846,couch:690,upright:647,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:1285,shower:1540,sit:1178,browse:846,couch:674,upright:647,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const ROOMS=3,roomAt=x=>cl(Math.floor(x/RW),0,ROOMS-1);
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
@@ -166,7 +165,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
    if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}}guy(gx,F,ps,o)}}
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
- const dots={sit:[9,142],couch:[68,138],upright:[14,146]}[k];if(dots&&here)for(let i=0;i<b%4;i++)ci(vis.x-dots[0]+i*14,F-dots[1],4,B,0);
+ const dots={sit:[9,142],couch:[82,142],upright:[14,146]}[k];if(dots&&here)for(let i=0;i<b%4;i++)ci(vis.x-dots[0]+i*14,F-dots[1],4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=1412-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
  if(k==='shower'&&here)floaters(q=>{const z=Math.min(q,9),x=1510-z*10,y=F-120-z*10+(z&1)*4,n=6+z;q<10?ci(x,y,n):q===10&&pop(x,y,9)});
  if(!vis.on||roomAt(vis.x)!==rm){const a=b*Math.PI/6,x=rm*RW+250+Math.cos(a)*120,y=F-225+Math.sin(a*2)*45+(b&1)*10;ci(x,y,4,B,0);b&1?ln(x-8,y-8,x,y,x+8,y-8):ln(x-9,y,x+9,y)}
