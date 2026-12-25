@@ -24,3 +24,5 @@ and white so it looks right on e-ink.
   for new frames every 5 minutes. Tap the screen to go back to the normal Kindle.
 - It also needs `ca.pem` (Mozilla's certificate list) in an `apartment` folder on the Kindle, and leaves
   its `log.txt` there.
+- The player draws the kitchen clock itself, so it stays right between redraws. After changing `apartment.sh`,
+  copy it to the Kindle again.

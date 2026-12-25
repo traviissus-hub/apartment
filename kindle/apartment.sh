@@ -38,7 +38,8 @@ log "starting"
 now() { read -r up _ </proc/uptime; T=${up%.*}${up#*.}; }
 get() { curl -fsS -m 90 --cacert ca.pem -o "$1" "$URL/$1?t=$(date +%s)" 2>>"$LOG"; }
 
-same() { [ "$(cat "$1")" = "$(cat cur/frames.txt 2>/dev/null)" ]; }
+ids() { grep -E "^(id|tz) " "$1" 2>/dev/null; }
+same() { [ "$(ids "$1")" = "$(ids cur/frames.txt)" ]; }
 
 # Download a new set of frames, if there is one, into ready/
 fetch() {
@@ -60,6 +61,22 @@ quit() {
     [ -n "$stopped" ] && { ./fbink -q -c; say "Going back to the Kindle..."; start lab126_gui; }
     cd / && rm -rf "$RUN"
     exit 0
+}
+
+# Put picture $1 on the screen, with the given refresh options. Kitchen pictures get the clock drawn over them first,
+# so it shows the time now and not the time when the pictures were made.
+show() {
+    p=$1; shift
+    if [ -f "${p%.png}.kitchen" ]; then
+        face=cur/clock/$(((($(date +%s) + tz * 60) / 300) % 144)).png
+        if [ -f "$face" ]; then
+            ./fbink -q -b -g file=$p
+            ./fbink -q -b -g file=$face,x=$cx,y=$cy
+            ./fbink -q "$@" -s top=0,left=0,width=758,height=1024
+            return
+        fi
+    fi
+    ./fbink -q "$@" -g file=$p
 }
 
 # Get the first frames while the normal Kindle is still up, so a Wi-Fi problem changes nothing.
@@ -93,18 +110,18 @@ now; checked=$T; cleaned=$T; due=$T
 while :; do
     if [ -d ready ]; then
         rm -rf cur && mv ready cur
-        intro=0; loop=0; ms=500
+        intro=0; loop=0; ms=500; tz=0; cx=0; cy=0
         while read -r k v; do
-            case $k in intro) intro=$v ;; loop) loop=$v ;; ms) ms=$v ;; esac
+            case $k in intro) intro=$v ;; loop) loop=$v ;; ms) ms=$v ;; tz) tz=$v ;; clock) cx=${v% *}; cy=${v#* } ;; esac
         done <cur/frames.txt
         i=0
     fi
     if [ "$i" -lt "$intro" ]; then f=cur/intro/$i.png; else f=cur/loop/$((i - intro)).png; fi
     # The scene can jump between the walk and the loop, so flash there too.
     if [ -n "$flash" ] || { [ "$i" -eq "$intro" ] && [ -z "$looped" ]; }; then
-        ./fbink -q -f -W GC16 -g file=$f; flash=
+        show $f -f -W GC16; flash=
     else
-        ./fbink -q -W DU -g file=$f
+        show $f -W DU
     fi
     looped=
     i=$((i + 1))

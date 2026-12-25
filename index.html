@@ -84,9 +84,14 @@ function move(by){if(!st.out&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
 // things that float up and pop, each a third of a loop behind the last, so new ones keep coming: q runs 0 to LOOP-1
 const pop=(x,y,r)=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;ln(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*(r+7),y+Math.sin(a)*(r+7))}};
 const floaters=f=>{for(let i=0;i<3;i++)f((beat+i*4)%LOOP)};
+// the clock on the kitchen wall. Its hands move every 5 minutes; clock is the time to show, or null for no hands
+const CLOCK={x:176,y:FY-216,r:20};let clock=null,room=0;
+const wall=()=>{const{x,y,r}=CLOCK;ci(x,y,r);if(clock===null)return;const d=new Date(clock),m=Math.floor(d.getMinutes()/5)*5,h=d.getHours()%12+m/60,
+ hand=(a,l)=>ln(x,y,x+Math.sin(a)*l,y-Math.cos(a)*l);hand(m*Math.PI/30,15);hand(h*Math.PI/6,9)};
 const zed=(x,y,s)=>ln(x,y,x+s,y,x,y+s,x+s,y+s);
 function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY,b=beat%LOOP,pf=b&1;
  const rm=look>=0?look:+(vis.x>RW);
+ room=rm;if(DEMO)clock=st.t;
  const SX=c.canvas.width/RW,SY=c.canvas.height/375;c.setTransform(SX,0,0,SY,-rm*RW*SX,0);c.strokeStyle=B;c.lineWidth=LW;c.lineCap='butt';c.fillStyle=W;c.fillRect(0,0,RW*2,375);bx(0,F,RW*2,32,B,0);
  // wall between the rooms, with an open doorway
  bx(RW-12,0,24,F-190,B,0);
@@ -94,6 +99,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-96,146,96);bx(244,F-106,158,12);ln(323,F-96,323,F);ln(300,F-106,300,F-128,320,F-128,320,F-120);
  bx(404,F-182,60,182);ln(404,F-120,464,F-120);ln(416,F-150,416,F-126);
+ wall();
  if(k==='cook'&&here){bx(256,F-126,34,20,B);
   // wisps of steam grow out of the pot, rise and shrink away
   for(let i=0;i<3;i++){const q=(b+i*2)%6,x=260+i*13,y=F-132-q*7,h=[7,12,16,16,11,6][q],w=q&1?7:-7;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+w,y-h/2,x,y-h);c.quadraticCurveTo(x-w,y-h*1.5,x,y-h*2);c.stroke()}}
@@ -127,19 +133,25 @@ $('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=
 function frame(t){const dt=Math.min(.1,(t-last)/1e3||0);last=t;if(speed){if(settled())acc+=dt*speed;while(acc>=1&&settled()){acc--;tick()}}else if(Date.now()-st.t>=5*MIN)catchUp();
  const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat=s;move(speed>2?PACE*3:PACE);draw()}if(t-ui>400){ui=t;panel()}if(t-sv>4000){sv=t;save()}requestAnimationFrame(frame)}
 function start(d){
- if(RENDER){const rc=$('room');rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
+ if(RENDER){clock=NOW();const rc=$('room'),kitchen={intro:[],loop:[]};rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
-   const loop=[],shot=()=>{draw();loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();
+   const loop=[],shot=()=>{draw();kitchen.loop.push(!room);loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();
    for(const [k,beats] of [['sit',24],['cook',24],['idle',8],['shower',24],['sleep',24],['sit',0]]){
     act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot()}
-   window.__frames={intro:[],loop,ms:BEAT};document.title='ready';return}
+   window.__frames={intro:[],loop,ms:BEAT,kitchen,key:'tour'};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
-  const shot=()=>{draw();return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot())}}
-  for(beat=0;beat<LOOP;beat++)loop.push(shot());window.__frames={intro,loop,ms:BEAT};document.title='ready';return}
+  const shot=to=>{draw();kitchen[to].push(!room);return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot('intro'))}}
+  for(beat=0;beat<LOOP;beat++)loop.push(shot('loop'));window.__frames={intro,loop,ms:BEAT,kitchen,key:st.act.k+st.act.u};document.title='ready';return}
  let s=d?.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
  if(s?.st?.v===2){st=s.st;speed=s.speed??2;if(!speed)catchUp()}else{st=fresh(Math.floor(Date.now()/3e5)*3e5-2*DAY);catchUp();let q=0;while((st.out||st.act.k==='sleep')&&q++<900)tick()}
  snap();press('rooms','r',-1);press('speeds','v',speed);panel();requestAnimationFrame(frame)}
 const H=window.claude?.hot;H?.snapshot?.(()=>({st,speed}));if(H?.ready)H.ready(start);else start(H?.data??{});
+// the clock at every 5 minutes, for the Kindle to put over the kitchen so it's right between redraws
+window.__clocks=()=>{const rc=$('room'),out=[],day=new Date(2026,0,1).getTime(),sx=rc.width/RW,sy=rc.height/375,{x,y,r}=CLOCK,p=r+3;
+ for(let i=0;i<144;i++){clock=day+i*3e5;c.setTransform(buf.width/RW,0,0,buf.height/375,0,0);c.lineWidth=LW;c.strokeStyle=B;c.lineCap='butt';c.fillStyle=W;c.fillRect(0,0,RW,375);wall();
+  const id=c.getImageData(0,0,buf.width,buf.height),d=id.data;for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=d[j]<128?0:255;c.putImageData(id,0,0);
+  vc.drawImage(buf,0,0,rc.width,rc.height);out.push(rc.toDataURL('image/png'))}
+ const left=Math.floor((x-p)*sx),top=Math.floor((y-p)*sy);return{out,rect:{left,top,width:Math.ceil(2*p*sx),height:Math.ceil(2*p*sy)}}};
 window.__apt={get st(){return st},tick,draw,vis,aim,snap,move,settled,LOOP,PACE,set beat(v){beat=v},set foot(v){foot=v}};
 }</script></body></html>
