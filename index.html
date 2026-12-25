@@ -82,7 +82,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
  c.restore()}
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
-const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:326,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:785,shower:1040,sit:678,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=588,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
 const snap=()=>{vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
@@ -103,6 +103,10 @@ const clouds=(x,y,w,h)=>{c.save();c.beginPath();c.rect(x,y,w,h);c.clip();const t
  for(const[at,dy,z]of[[0,26,1],[32,42,.8]]){const q=t-at,X=x-46+q*4,Y=y+dy;if(q<0||X>x+w)continue;
   const puffs=[[8,0,8],[21,-6,11],[35,-1,9]];for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z);for(const[u,v,l]of puffs)ci(X+u*z,Y+v*z,l*z-1,W,0);bx(X+8*z,Y+2,27*z,4*z,W,0);ln(X+7*z,Y+8*z,X+36*z,Y+8*z)}
  c.restore()};
+// the house plant by the front door: three leaves in a pot
+const houseplant=(x,y)=>{y-=28;for(const[x1,y1,x2,y2,tx,ty]of[[-30,-22,-6,-34,-29,-42],[30,-22,6,-34,29,-42],[-15,-34,15,-34,0,-66]]){
+ c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+x1,y+y1,x+tx,y+ty);c.quadraticCurveTo(x+x2,y+y2,x,y);c.fillStyle=W;c.fill();c.stroke()}
+ bx(x-15,y,30,28)};
 // the plant at growth g (0 to 5): leaves point up when it's happy and hang down when it's thirsty
 const plant=(x,y,g,sad)=>{const n=Math.floor(g),h=12+n*10,t=sad?13:0;bx(x-9,y-14,18,14);y-=14;
  c.beginPath();c.moveTo(x,y);c.lineTo(x,y-h*.6);c.quadraticCurveTo(x,y-h,sad?x+8:x,y-h);if(sad)c.quadraticCurveTo(x+t,y-h,x+t,y-h*.65);c.stroke();
@@ -122,7 +126,8 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  bx(24,F-178,78,178);ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
- bx(244,F-204,158,98);clouds(246,F-202,154,94);plant(384,F-108,st.plant.g,thirsty());
+ houseplant(148,F);
+ bx(254,F-204,134,98);clouds(256,F-202,130,94);plant(370,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
  else{bx(404,F-182,60,182);ln(404,F-120,464,F-120);ln(416,F-150,416,F-126)}
@@ -141,7 +146,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'?'sit':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
   if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={flip:ck||ps==='reach'||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:ps==='reach'?vis.flick-1:pf};
    if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*2,32,B,0)}guy(gx,F,ps,o)}}
- if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(376+i*5,F-146+(q+i)%3*7,376+i*5,F-142+(q+i)%3*7)}
+ if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
  if(k==='sit'&&here)for(let i=0;i<b%4;i++)ci(vis.x-9+i*14,F-142,4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=912-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
