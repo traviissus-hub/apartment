@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stick figure apartment</title>
-<meta name="claude:search" content="A life simulation of a stick figure who lives by himself in a bare three-room apartment, drawn in black, white and grey on a landscape e-reader screen, one room at a time. You watch him sleep, cook, wash, and come and go, and can speed up time. Similar to a virtual pet or a tiny Sims.">
+<meta name="claude:search" content="A life simulation of a stick figure who lives by himself in a bare three-room apartment, drawn in pure black and white on a landscape e-reader screen, one room at a time. You watch him sleep, cook, wash, and come and go, and can speed up time. Similar to a virtual pet or a tiny Sims.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Patrick+Hand&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5a9ba,#3b1427);--ink:light-dark(#1d0d14,#ffe6ec);--card:light-dark(#fff,#54213a);--line:light-dark(#1d0d14,#ffb9c9)}
@@ -43,23 +43,25 @@ const mood=()=>Object.values(st.n).reduce((a,b)=>a+b)/5;
 function decide(){const h=hr(),n=st.n,late=h>=22.3||h<6.3,day=h>=8&&h<21,c=[],a=(s,f)=>c.push([s+R()*14,f]),today=D().toDateString();
  if(DEMO)st.groc=5;
  if(!DEMO&&wk()&&h>=7.5&&h<9.5&&st.worked!==today){st.worked=today;return leave('work',(17+R()*1.6-h)*60)}
- a((100-n.rest)*1.1+(late?65:-55),()=>late?bed(h):go('sleep',90));
+ a((100-n.rest)*1.1+(late?65:-55),()=>!late?go('sleep',90):R()<.25?go('browse',5):bed(h)); // some nights he reads before bed
  if(st.groc>0)a((100-n.food)*1.25,()=>{st.groc--;go('cook',30)});else if(day&&!DEMO)a((100-n.food)*1.2+15,()=>leave('shop',50+R()*40));
  if(!late)a((100-n.clean)*1.05,()=>go('shower',25));
- a((100-n.fun)*.5+8,()=>R()<.6?go('browse',5):go('sit',45));
+ a((100-n.fun)*.5+8,()=>go('browse',5));
  if(!late&&R()<.25)a((100-st.plant.w)*.65,()=>go('water',10));
  if(day&&!DEMO)a((100-n.fun)*.6,()=>leave('walk',40+R()*50));
  if(h>10&&h<21.5&&!DEMO)a((100-n.social)*1.05,()=>leave('friends',120+R()*200));
  c.sort((x,y)=>y[0]-x[0])[0][1]()}
-function finish(){const k=st.act.k,n=st.n;if(k==='browse')return go(R()<.5?'couch':'upright',45);if(st.out){st.out=0;st.carry='';if(k==='work')st.carry='case';if(k==='shop'){st.groc+=6;st.carry='bag'}if(k==='friends')n.social=cl(n.social+60);return go('idle',5)}
- if(k==='cook')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
-function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep';
- n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({sit:.9,couch:.9,upright:.9,walk:2.4,friends:.9}[k]||0)-.4;n.social-=.13;n.clean-=.26;
+function finish(){const k=st.act.k,n=st.n;const night=hr()>=21.5||hr()<5;
+ if(k==='browse')return go(night||R()<.5?'couch':'upright',45);if(k==='couch'&&night)return go('doze',50+R()*70);if(k==='doze')return bed(hr());if(k==='cook')return go('dinner',20);
+ if(st.out){st.out=0;st.carry='';if(k==='work')st.carry='case';if(k==='shop'){st.groc+=6;st.carry='bag'}if(k==='friends')n.social=cl(n.social+60);return go('idle',5)}
+ if(k==='dinner')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
+function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep'||k==='doze';
+ n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({couch:.9,upright:.9,walk:2.4,friends:.9}[k]||0)-.4;n.social-=.13;n.clean-=.26;
  if(k==='work'&&n.food<50)n.food=80;if(k==='friends'&&n.food<50)n.food=85;
  for(const x in n)n[x]=cl(n[x]);
  if(st.t>PLANTED){const p=st.plant;if(!thirsty())p.g=Math.min(5,p.g+1/2880);p.w=cl(p.w-.15)}
  // some nights he gets up for a snack
- if(z&&hr()<4&&st.snacked!==D().toDateString()&&R()<.01){st.snacked=D().toDateString();return go('snack',15)}
+ if(k==='sleep'&&hr()<4&&st.snacked!==D().toDateString()&&R()<.01){st.snacked=D().toDateString();return go('snack',15)}
  if(st.t>=st.act.u)finish()}
 
 // ---------- drawing. Each room is RW by 375 units and fills the screen; the floor is at FY.
@@ -68,20 +70,23 @@ const buf=document.createElement('canvas');buf.width=256;buf.height=192;const c=
 const ln=(...p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()},bx=(x,y,w,h,f=W,l=1)=>{c.fillStyle=f;c.fillRect(x,y,w,h);if(l){c.lineWidth=LW;c.strokeRect(x,y,w,h)}},ci=(x,y,r,f=W,l=1)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=f;c.fill();if(l){c.lineWidth=LW;c.stroke()}};
 // the open book from the front: two pages meeting at the spine
 const book=(x,y)=>{c.fillStyle=W;c.beginPath();c.moveTo(x-20,y-16);c.lineTo(x,y-8);c.lineTo(x+20,y-16);c.lineTo(x+20,y+8);c.lineTo(x,y+16);c.lineTo(x-20,y+8);c.closePath();c.fill();c.stroke();ln(x,y-8,x,y+16)};
+const bowl=(x,y)=>{c.beginPath();c.arc(x,y,13,0,Math.PI);c.closePath();c.fillStyle=W;c.fill();c.stroke()};
 // the open book from the side, held at x,y: the near cover, the spine, and a sliver of the far cover
-const bookSide=(x,y)=>{c.save();c.translate(x,y);c.rotate(.2);c.fillStyle=W;for(const w of[-26,9]){c.beginPath();c.moveTo(0,0);c.lineTo(0,-34);c.lineTo(w,-42);c.lineTo(w,-8);c.closePath();c.fill();c.stroke()}c.restore()};
+const bookSide=(x,y,a=.2)=>{c.save();c.translate(x,y);c.rotate(a);c.fillStyle=W;for(const w of[-26,9]){c.beginPath();c.moveTo(0,0);c.lineTo(0,-34);c.lineTo(w,-42);c.lineTo(w,-8);c.closePath();c.fill();c.stroke()}c.restore()};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
- const H=o.halo,f=o.f?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
+ const H=o.halo,f0=o.f||0,f=f0?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
  const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
- if(p==='sit'){hd(-112,13,5);ln(0,-98,0,-42);ln(0,-42,28,-42,28,0);ln(0,-88,13,-57,38,-58);
-  bookSide(40,-58)}
  // along the sofa: leaning back on the arm with his knees up and the book against them
- else if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84)}
- // sitting straight on the sofa, facing us
- else if(p==='front'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);ln(-20,-70,0,-98,20,-70);book(0,-64)}
+ if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84)}
+ // asleep in the same spot: head back, with the book tipped onto his chest. o.f is how far his chest has risen
+ else if(p==='doze'){const u=-f0;hd(-109+u,13,-74);ln(-68,-97+u,-34,-47,14,-90,36,-46);bookSide(-14,-58+u,-.52);ln(-62,-90+u,-46,-62+u,-24,-68+u)}
+ // sitting straight on the sofa, facing us, with the book or with his dinner
+ else if(p==='front'||p==='dinner'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);
+  if(p==='front'){ln(-20,-70,0,-98,20,-70);book(0,-64)}else{ln(0,-98,-22,-82,-12,-70);if(f)ln(0,-98,26,-88,9,-106);else ln(0,-98,24,-80,9,-76);bowl(0,-72)}}
  else if(p==='walk'){const u=o.f&1?-3:0;hd(-139+u,13,3);ln(1,-123+u,0,-64+u);
-  if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}
-  else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
+  if(o.f&1){ln(0,-64+u,2,0);ln(0,-64+u,8,-32,-8,-12);if(!o.carry){ln(1,-114+u,4,-94,10,-76);ln(1,-114+u,-4,-94,-2,-74)}}
+  else{ln(0,-64,20,0);ln(0,-64,-6,-30,-20,-2);if(!o.carry){ln(1,-114,-14,-78);ln(1,-114,8,-92,20,-80)}}
+  if(o.carry){ln(1,-114+u,8,-86+u,24,-80+u);bowl(28,-86+u)}}
  else{const t=p==='stand'&&f;hd(-139,13,t?3:0);ln(0,-123,0,-64);ln(0,-64,-12,0);if(t)ln(0,-64,15,-34,13,-7);else ln(0,-64,12,0);
   if(p==='reach'){ln(0,-116,20,o.f?-102:-110);ln(0,-116,-13,-73)}else if(p==='water'){ln(0,-116,-13,-73);ln(0,-116,22,-106,30,-132);bx(22,-150,17,16);ln(39,-140,47,-148)}
   else if(p==='eat'){ln(0,-116,-13,-73);const y=o.f?-124:-98;ln(0,-116,17,-100,o.f?15:26,y);if(!H)bx(o.f?14:25,y-9,8,8,B,0)}
@@ -90,7 +95,7 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
 // Rooms from left to right: kitchen, living room, bedroom.
-const SP={sleep:1285,shower:1540,sit:1178,browse:846,couch:674,upright:647,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:1285,shower:1540,browse:846,couch:674,doze:674,upright:647,dinner:733,cook:306,idle:210,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const ROOMS=3,roomAt=x=>cl(Math.floor(x/RW),0,ROOMS-1);
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
@@ -155,18 +160,18 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  sofa(590,F);bookshelf(872,F,k==='browse'&&here);
  // light switch by the bedroom doorway
  bx(1060,F-113,8,14);
- // bedroom: reading chair, bed. The bathroom is out of view, so he is off screen while he showers
- ln(1156,F-112,1156,F);ln(1156,F-42,1192,F-42,1192,F);
+ // bedroom: just the bed. The bathroom is out of view, so he is off screen while he showers
  // bed, drawn facing right and mirrored so his head is by the wall
  const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*ROOMS,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
  if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
- if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='sit'?'sit':k==='couch'?'lie':k==='upright'?'front':k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
-  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={flip:ck||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:pf};
-   if(ps!=='sit'){guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}}guy(gx,F,ps,o)}}
+ if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='couch'?'lie':k==='upright'?'front':k==='doze'||k==='dinner'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
+  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner',flip:ck||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:ps==='doze'?br/2:pf};
+   guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'||ps==='doze'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}guy(gx,F,ps,o)}}
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
- const dots={sit:[9,142],couch:[82,142],upright:[14,146]}[k];if(dots&&here)for(let i=0;i<b%4;i++)ci(vis.x-dots[0]+i*14,F-dots[1],4,B,0);
+ const dots={couch:[82,142],upright:[14,146]}[k];if(dots&&here)for(let i=0;i<b%4;i++)ci(vis.x-dots[0]+i*14,F-dots[1],4,B,0);
  if(asleep)floaters(q=>{const z=Math.min(q,9),x=1412-z*8+(z&1)*4,y=F-98-z*10,n=8+z*1.8;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
+ if(k==='doze'&&here)floaters(q=>{const z=Math.min(q,9),x=616+z*8+(z&1)*4,y=F-134-z*9,n=8+z*1.5;q<10?zed(x,y,n):q===10&&pop(x+n/2,y+n/2,7)});
  if(k==='shower'&&here)floaters(q=>{const z=Math.min(q,9),x=1510-z*10,y=F-120-z*10+(z&1)*4,n=6+z;q<10?ci(x,y,n):q===10&&pop(x,y,9)});
  if(!vis.on||roomAt(vis.x)!==rm){const a=b*Math.PI/6,x=rm*RW+250+Math.cos(a)*120,y=F-225+Math.sin(a*2)*45+(b&1)*10;ci(x,y,4,B,0);b&1?ln(x-8,y-8,x,y,x+8,y-8):ln(x-9,y,x+9,y)}
  // pure black and white, inverted while the light is off
@@ -174,7 +179,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  vc.setTransform(1,0,0,1,0,0);vc.imageSmoothingEnabled=false;vc.drawImage(buf,0,0,vc.canvas.width,vc.canvas.height)}
 
 // ---------- page
-let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',sit:'Reading.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
+let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
 const press=(id,a,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset[a]===v)};
 const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.out&&!vis.on?'Nobody home.':vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[st.act.k]}`;
 const KEY='stick-apartment-2',save=()=>{try{localStorage.setItem(KEY,JSON.stringify({st,speed}))}catch{}};
@@ -187,15 +192,15 @@ function start(d){
  if(RENDER){clock=NOW();const rc=$('room'),kitchen={intro:[],loop:[]},mark=()=>room?'':vis.lit?'kitchen':'night';rc.width=1024;rc.height=758;const T=Math.floor(NOW()/3e5)*3e5;st=fresh(Date.UTC(2026,11,1));/* fixed birthday, so every redraw continues the same life */while(st.t+25*MIN<=T)tick();snap();look=-1;while(st.t+5*MIN<=T)tick();
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
-   const pose=R()<.5?['couch','upright']:['upright','couch'],loop=[],shot=()=>{sky++;draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sit');snap();st.plant={g:3,w:10};
-   for(const [k,beats] of [['sit',24],['browse',8],[pose[0],24],['cook',24],['water',12],['idle',8],['browse',8],[pose[1],24],['shower',24],['sleep',18],['snack',18],['sleep',12],['sit',0]]){
+   const pose=R()<.5?'couch':'upright',loop=[],shot=()=>{sky++;draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sleep');snap();st.plant={g:3,w:10};
+   for(const [k,beats] of [['sleep',12],['browse',8],[pose,24],['cook',24],['dinner',20],['water',12],['idle',8],['shower',24],['browse',8],['couch',20],['doze',22],['sleep',18],['snack',18],['sleep',0]]){
     act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot();if(k==='water')st.plant.w=100}
    window.__frames={intro:[],loop,ms:BEAT,kitchen,key:'tour'+pose};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
   const shot=to=>{sky++;draw();kitchen[to].push(mark());return rc.toDataURL('image/png')},intro=[],loop=[];while(!settled()&&intro.length<90){move(PACE);if(!settled()){beat++;intro.push(shot('intro'))}}
   for(beat=0;beat<LOOP;beat++)loop.push(shot('loop'));window.__frames={intro,loop,ms:BEAT,kitchen,key:st.act.k+st.act.u};document.title='ready';return}
  let s=d?.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
- if(s?.st?.v===2){st={...fresh(s.st.t),...s.st};speed=s.speed??2;if(!speed)catchUp()}else{st=fresh(Math.floor(Date.now()/3e5)*3e5-2*DAY);catchUp();let q=0;while((st.out||st.act.k==='sleep')&&q++<900)tick()}
+ if(s?.st?.v===2){st={...fresh(s.st.t),...s.st};if(!st.out&&!SP[st.act.k])go('idle',5);speed=s.speed??2;if(!speed)catchUp()}else{st=fresh(Math.floor(Date.now()/3e5)*3e5-2*DAY);catchUp();let q=0;while((st.out||st.act.k==='sleep')&&q++<900)tick()}
  snap();press('rooms','r',-1);press('speeds','v',speed);panel();requestAnimationFrame(frame)}
 const H=window.claude?.hot;H?.snapshot?.(()=>({st,speed}));if(H?.ready)H.ready(start);else start(H?.data??{});
 // the clock at every 5 minutes, for the Kindle to put over the kitchen so it's right between redraws
