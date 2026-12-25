@@ -67,8 +67,10 @@ quit() {
 # so it shows the time now and not the time when the pictures were made.
 show() {
     p=$1; shift
-    if [ -f "${p%.png}.kitchen" ]; then
-        face=cur/clock/$(((($(date +%s) + tz * 60) / 300) % 144)).png
+    n=
+    if [ -f "${p%.png}.night" ]; then n=n; fi
+    if [ -n "$n" ] || [ -f "${p%.png}.kitchen" ]; then
+        face=cur/clock/$(((($(date +%s) + tz * 60) / 300) % 144))$n.png
         if [ -f "$face" ]; then
             ./fbink -q -b -g file=$p
             ./fbink -q -b -g file=$face,x=$cx,y=$cy

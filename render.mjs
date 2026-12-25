@@ -36,18 +36,19 @@ copyFileSync('public/loop/0.png', 'public/apartment.png');
 
 // The same frames for the Kindle, in one download: gray, and turned a quarter turn because its screen is upright
 // and it stands on its side with the logo end on the right.
-// An empty .kitchen file marks the frames that need the clock on them.
+// An empty .kitchen or .night file marks the frames that need the clock on them, black on white or white on black.
 rmSync('kindle-frames', { recursive: true, force: true });
 for (const [dir, list] of Object.entries({ intro, loop })) {
   mkdirSync(`kindle-frames/${dir}`, { recursive: true });
   await Promise.all(list.map((f, i) =>
     sharp(Buffer.from(f.split(',')[1], 'base64')).removeAlpha().rotate(90).toColourspace('b-w').png().toFile(`kindle-frames/${dir}/${i}.png`)));
 }
-for (const [dir, list] of Object.entries(kitchen)) list.forEach((k, i) => k && writeFileSync(`kindle-frames/${dir}/${i}.kitchen`, ''));
+for (const [dir, list] of Object.entries(kitchen)) list.forEach((k, i) => k && writeFileSync(`kindle-frames/${dir}/${i}.${k}`, ''));
 mkdirSync('kindle-frames/clock');
 await Promise.all(clocks.out.map(async (f, i) => {
   const face = await sharp(Buffer.from(f.split(',')[1], 'base64')).removeAlpha().extract(box).png().toBuffer();
   await sharp(face).rotate(90).toColourspace('b-w').png().toFile(`kindle-frames/clock/${i}.png`);
+  await sharp(face).negate().rotate(90).toColourspace('b-w').png().toFile(`kindle-frames/clock/${i}n.png`);
 }));
 writeFileSync('kindle-frames/frames.txt', info);
 execFileSync('tar', ['-czf', 'public/frames.tar.gz', '-C', 'kindle-frames', 'frames.txt', 'intro', 'loop', 'clock']);
