@@ -3,7 +3,8 @@
 # Author: travis
 # DontUseFBInk
 #
-# Plays the stick figure's apartment full screen on a jailbroken Kindle.
+# Plays the stick figure's apartment full screen on a jailbroken Kindle, in real time. It downloads his next 12 hours
+# as scenes and starts each one when the Kindle's clock says so, so it stays right even when Wi-Fi or GitHub is slow.
 # Tap the screen (or press the power button) to go back to the normal Kindle.
 # Goes in /mnt/us/documents. Needs /mnt/us/apartment/ca.pem and the jailbreak's /mnt/us/libkh/bin/fbink.
 
@@ -11,8 +12,7 @@ URL=${APARTMENT_URL:-https://traviissus-hub.github.io/apartment}
 US=${APARTMENT_US:-/mnt/us}
 RUN=${APARTMENT_RUN:-/var/tmp/apartment}
 INPUT=${APARTMENT_INPUT:-/dev/input}
-CHECK=30000   # look for new frames every 300 s (in hundredths of a second)
-CLEAN=30000   # full flash every 300 s, to clear ghosting
+CHECK=60000   # look for new scenes every 600 s (in hundredths of a second)
 LOG=$US/apartment/log.txt
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >>"$LOG"; } 2>/dev/null
@@ -30,26 +30,53 @@ fi
 echo $$ >"$RUN/pid"
 trap '' TERM HUP
 cd "$RUN" || exit 1
-rm -rf cur ready next in.* new.txt frames.tar.gz
+rm -rf cur ready next in.* new.txt frames.tar.gz scenes plan.txt
+mkdir scenes
 cp -f "$US/libkh/bin/fbink" "$US/apartment/ca.pem" . && chmod 755 fbink
 : >"$LOG"
 log "starting"
 
 now() { read -r up _ </proc/uptime; T=${up%.*}${up#*.}; }
-get() { curl -fsS -m 90 --cacert ca.pem -o "$1" "$URL/$1?t=$(date +%s)" 2>>"$LOG"; }
+get() { curl -fsS -m 90 --cacert ca.pem -o "$2" "$URL/$1?t=$(date +%s)" 2>>"$LOG"; }
 
-ids() { grep -E "^(id|tz) " "$1" 2>/dev/null; }
-same() { [ "$(ids "$1")" = "$(ids cur/frames.txt)" ]; }
+# Download one scene (or the clock faces), if we don't have it yet
+load() {
+    [ -d "scenes/$1" ] && return 0
+    rm -rf scenes/new && mkdir scenes/new
+    if get "scenes/$1.tar.gz" scenes/new.gz && gunzip -c scenes/new.gz | tar -xf - -C scenes/new && [ -f "scenes/new/$2" ]; then
+        mv scenes/new "scenes/$1"; rm -f scenes/new.gz
+    else
+        log "could not download scene $1"; return 1
+    fi
+}
 
-# Download a new set of frames, if there is one, into ready/
+# Get the plan and every scene in it, the one for now first, and throw away the old ones
 fetch() {
-    get frames.txt || { log "could not check for new frames"; return 1; }
-    same frames.txt && return 0
-    get frames.tar.gz || { log "could not download the frames"; return 1; }
-    rm -rf next && mkdir next && gunzip -c frames.tar.gz | tar -xf - -C next || { log "bad download"; return 1; }
-    [ -f next/loop/0.png ] && [ -f next/frames.txt ] || { log "download is missing frames"; return 1; }
-    same next/frames.txt && return 0
-    rm -rf ready && mv next ready && log "new frames"
+    get plan.txt plan.new || { log "could not check for new scenes"; return 1; }
+    grep -q '^at ' plan.new || { log "bad plan"; return 1; }
+    ok=0
+    while read -r k v id _; do
+        case $k in faces) load "$v" 0.png ;; at) load "$id" loop/0.png || ok=1 ;; esac
+        # as soon as the first scene is here there is something to show
+        [ "$k" = at ] && [ ! -f plan.txt ] && [ -d "scenes/$id" ] && cp plan.new plan.txt
+    done <plan.new
+    mv plan.new plan.txt
+    for d in scenes/*; do
+        id=${d#scenes/}
+        grep -q " $id" plan.txt || [ "$id" = "$(cat cur 2>/dev/null)" ] || rm -rf "$d"
+    done
+    return $ok
+}
+
+# Find the scene for right now: the last one that has started and is downloaded
+pick() {
+    t=$(date +%s); want=; since=0
+    while read -r k v id _; do
+        case $k in
+            ms) ms=$v ;; clean) clean=$((v * 100)) ;; tz) tz=$v ;; clock) cx=$v; cy=$id ;; faces) faces=$v ;;
+            at) if [ "$v" -le "$t" ] && [ -d "scenes/$id" ]; then want=$id; since=$v; fi ;;
+        esac
+    done <plan.txt
 }
 
 say() { ./fbink -q -m -y -3 "$1" >/dev/null 2>&1; }
@@ -70,7 +97,7 @@ show() {
     n=
     if [ -f "${p%.png}.night" ]; then n=n; fi
     if [ -n "$n" ] || [ -f "${p%.png}.kitchen" ]; then
-        face=cur/clock/$(((($(date +%s) + tz * 60) / 300) % 144))$n.png
+        face=scenes/$faces/$(((($(date +%s) + tz * 60) / 300) % 144))$n.png
         if [ -f "$face" ]; then
             ./fbink -q -b -g file=$p
             ./fbink -q -b -g file=$face,x=$cx,y=$cy
@@ -84,7 +111,7 @@ show() {
 # Get the first frames while the normal Kindle is still up, so a Wi-Fi problem changes nothing.
 say "  Getting the apartment...  "
 tries=0
-until fetch && [ -d ready ]; do
+until fetch || [ -f plan.txt ]; do
     tries=$((tries + 1))
     if [ $tries -ge 4 ]; then
         say "  No connection. Turn on Wi-Fi and try again.  "
@@ -108,30 +135,36 @@ for e in "$INPUT"/event*; do
 done
 
 flash=1
+cur=; beats=0; ms=500; clean=6000; tz=0; cx=0; cy=0; faces=
 now; checked=$T; cleaned=$T; due=$T
 while :; do
-    if [ -d ready ]; then
-        rm -rf cur && mv ready cur
-        intro=0; loop=0; ms=500; tz=0; cx=0; cy=0
-        while read -r k v; do
-            case $k in intro) intro=$v ;; loop) loop=$v ;; ms) ms=$v ;; tz) tz=$v ;; clock) cx=${v% *}; cy=${v#* } ;; esac
-        done <cur/frames.txt
-        i=0
+    # Every few seconds, see if it's time for the next scene.
+    if [ $((beats % 8)) -eq 0 ]; then
+        pick
+        if [ -n "$want" ] && [ "$want" != "$cur" ]; then
+            intro=0; loop=1
+            while read -r k v; do
+                case $k in intro) intro=$v ;; loop) loop=$v ;; esac
+            done <"scenes/$want/frames.txt"
+            # Show him walking over, unless he started a while ago.
+            i=0; [ $((t - since)) -gt 300 ] && i=$intro
+            cur=$want; echo "$cur" >cur
+            log "scene $cur"
+        fi
     fi
-    if [ "$i" -lt "$intro" ]; then f=cur/intro/$i.png; else f=cur/loop/$((i - intro)).png; fi
-    # The scene can jump between the walk and the loop, so flash there too.
-    if [ -n "$flash" ] || { [ "$i" -eq "$intro" ] && [ -z "$looped" ]; }; then
+    beats=$((beats + 1))
+    if [ "$i" -lt "$intro" ]; then f=scenes/$cur/intro/$i.png; else f=scenes/$cur/loop/$((i - intro)).png; fi
+    if [ -n "$flash" ]; then
         show $f -f -W GC16; flash=
     else
         show $f -W DU
     fi
-    looped=
     i=$((i + 1))
-    if [ "$i" -ge $((intro + loop)) ]; then i=$intro; looped=1; fi
+    if [ "$i" -ge $((intro + loop)) ]; then i=$intro; fi
 
     for e in in.*; do [ -s "$e" ] && quit "stopped by touch or button"; done
     now
-    if [ $((T - cleaned)) -ge $CLEAN ]; then flash=1; cleaned=$T; fi
+    if [ $((T - cleaned)) -ge $clean ]; then flash=1; cleaned=$T; fi
     if [ $((T - checked)) -ge $CHECK ]; then checked=$T; fetch & fetcher=$!; fi
 
     # Keep an even beat, and don't rush to catch up after a slow frame.

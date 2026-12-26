@@ -2,7 +2,7 @@ name: Render apartment
 
 on:
   schedule:
-    - cron: '*/20 * * * *'   # every 20 minutes (GitHub may delay a bit)
+    - cron: '4-59/10 * * * *'   # every 10 minutes, but GitHub often skips some. Each run draws the next 12 hours, so that's fine
   workflow_dispatch:          # lets you run it by hand from the Actions tab
   push:
     branches: [ main ]
@@ -28,7 +28,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node render.mjs
         env:
-          TOUR: '1'   # beta mode: always home, doing everything in turn. Remove this line for his real life
+          # TOUR: '1'   # beta mode: always home, doing everything in turn
           TZ: America/New_York   # so his day and night match yours
       - uses: actions/upload-pages-artifact@v3
         with:
