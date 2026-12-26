@@ -84,8 +84,9 @@ const MOVES={dance:(()=>{const sway=[[-4,-138],[5,-64],[-22,-122,-27,-150],[18,-
  flip=m=>m.map(p=>p.map((v,i)=>i&1?v:-v));return[sway,dip,flip(sway),dip,up,down,up,down]})(),
 stretch:(()=>{const legs=[[-7,-32,-12,0],[7,-32,12,0]],pose=(h,q,a,b)=>[h,q,a,b,...legs],up=pose([0,-137],[0,-64],[-22,-140,-5,-170],[22,-140,5,-170]),half=pose([0,-139],[0,-64],[-20,-116,-32,-136],[20,-116,32,-136]),
   left=pose([-14,-134],[2,-64],[-36,-132,-32,-164],[6,-144,-20,-168]),right=pose([14,-134],[-2,-64],[-6,-144,20,-168],[36,-132,32,-164]);return[pose([0,-139],[0,-64],[-9,-94,-15,-73],[9,-94,15,-73]),half,up,left,up,right,up,half]})()};
-// reading glasses on a head at x,y: two round lenses from the front, or one lens and the arm from the side
-const specs=(x,y,side)=>{if(side){ln(x-12,y-2,x+3,y-2);ci(x+10,y,7)}else for(const m of[-10,10])ci(x+m,y,8)};
+// reading glasses on a head at x,y: small rectangles, one block thick so they fit on his face. From the side it's one lens and the arm
+const specs=(x,y,side)=>{const t=c.getTransform(),X=Math.round(t.a*x+t.e),Y=Math.round(t.d*y+t.f),p=(a,b,w,h)=>c.fillRect(X+a,Y+b,w,h),box=(a,b,w,h)=>{p(a,b,w,1);p(a,b+h-1,w,1);p(a,b,1,h);p(a+w-1,b,1,h)};
+ c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle=B;if(side){box(1,-2,5,3);p(-5,-2,6,1)}else{box(-5,-2,4,3);box(1,-2,4,3);p(-1,-2,2,1)};c.restore()};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
  const H=o.halo,f0=o.f||0,f=f0?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
  const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
