@@ -84,17 +84,20 @@ const MOVES={dance:(()=>{const sway=[[-4,-138],[5,-64],[-22,-122,-27,-150],[18,-
  flip=m=>m.map(p=>p.map((v,i)=>i&1?v:-v));return[sway,dip,flip(sway),dip,up,down,up,down]})(),
 stretch:(()=>{const legs=[[-7,-32,-12,0],[7,-32,12,0]],pose=(h,q,a,b)=>[h,q,a,b,...legs],up=pose([0,-137],[0,-64],[-22,-140,-5,-170],[22,-140,5,-170]),half=pose([0,-139],[0,-64],[-20,-116,-32,-136],[20,-116,32,-136]),
   left=pose([-14,-134],[2,-64],[-36,-132,-32,-164],[6,-144,-20,-168]),right=pose([14,-134],[-2,-64],[-6,-144,20,-168],[36,-132,32,-164]);return[pose([0,-139],[0,-64],[-9,-94,-15,-73],[9,-94,15,-73]),half,up,left,up,right,up,half]})()};
+// reading glasses on a head at x,y: two round lenses from the front, or one lens and the arm from the side
+const specs=(x,y,side)=>{if(side){ln(x-12,y-2,x+3,y-2);ci(x+10,y,7)}else for(const m of[-10,10])ci(x+m,y,8)};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
  const H=o.halo,f0=o.f||0,f=f0?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
  const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
  // along the sofa: leaning back on the arm with his knees up and the book against them
- if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84)}
+ // reading: o.f is 0 before he puts his glasses on, 1 while he does, and 2 after
+ if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84);if(f0===1)ln(-61,-94,-42,-92,-49,-107);if(f0&&!H)specs(-68,-112,1)}
  // asleep in the same spot: head back, with the book tipped onto his chest. o.f is how far his chest has risen
- else if(p==='doze'){const u=-f0;hd(-109+u,13,-74);ln(-68,-97+u,-34,-47,14,-90,36,-46);bookSide(-14,-58+u,-.52);ln(-62,-90+u,-46,-62+u,-24,-68+u)}
+ else if(p==='doze'){const u=-f0;hd(-109+u,13,-74);ln(-68,-97+u,-34,-47,14,-90,36,-46);bookSide(-14,-58+u,-.52);ln(-62,-90+u,-46,-62+u,-24,-68+u);if(!H)specs(-74,-109+u,1)}
  // sitting straight on the sofa, facing us, with the book, his dinner or his guitar
  else if(p==='front'||p==='dinner'||p==='guitar'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);
   if(p==='guitar'){ln(8,-68,46,-86);ci(6,-68,9);ci(-12,-60,14);ln(0,-98,24,-96,31,-79);ln(0,-98,-24,-88,-10,f?-54:-68)}
-  else if(p==='front'){ln(-20,-70,0,-98,20,-70);book(0,-64)}else{ln(0,-98,-22,-82,-12,-70);if(f)ln(0,-98,26,-88,9,-106);else ln(0,-98,24,-80,9,-76);bowl(0,-72)}}
+  else if(p==='front'){f0===1?ln(-20,-70,0,-98,28,-92,24,-109):ln(-20,-70,0,-98,20,-70);book(0,-64);if(f0&&!H)specs(0,-117)}else{ln(0,-98,-22,-82,-12,-70);if(f)ln(0,-98,26,-88,9,-106);else ln(0,-98,24,-80,9,-76);bowl(0,-72)}}
  // on the phone: receiver at his ear, and the other hand moves while he talks
  else if(p==='talk'){hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,20,-108,18,-130);ln(14,-150,18,-150,18,-128,14,-128);f?ln(0,-116,-14,-98,-24,-112):ln(0,-116,-14,-96,-20,-82)}
  else if(MOVES[p]){const[h,q,...limbs]=MOVES[p][o.f];hd(h[1],13,h[0]);ln(h[0],h[1]+15,...q);limbs.forEach((l,i)=>i<2?ln(h[0],h[1]+23,...l):ln(...q,...l))}
@@ -199,7 +202,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*ROOMS,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
  if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
  if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='couch'?'lie':k==='upright'?'front':k==='doze'||k==='dinner'||k==='talk'||HOBBIES.includes(k)||k==='stretch'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
-  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner',flip:ck||ps==='talk'||ps==='plane'||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:vis.flick?vis.flick-1:ps==='doze'?br/2:MOVES[ps]?b%8:ps==='coffee'?+(b%4===3):ps==='plane'?+(b%12<1||b%12>10):ps==='meditate'?[3,6,10,13,15,13,10,6][b%8]:pf};
+  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner',flip:ck||ps==='talk'||ps==='plane'||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:ps==='lie'||ps==='front'?Math.min(b,2):vis.flick?vis.flick-1:ps==='doze'?br/2:MOVES[ps]?b%8:ps==='coffee'?+(b%4===3):ps==='plane'?+(b%12<1||b%12>10):ps==='meditate'?[3,6,10,13,15,13,10,6][b%8]:pf};
    guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'||ps==='doze'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}guy(gx,F,ps,o)}}
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
