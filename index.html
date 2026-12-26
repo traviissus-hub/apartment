@@ -57,10 +57,13 @@ function decide(){const h=hr(),n=st.n,late=h>=22.3||h<6.3,day=h>=8&&h<21,c=[],a=
  c.sort((x,y)=>y[0]-x[0])[0][1]()}
 function finish(){const k=st.act.k,n=st.n;const night=hr()>=21.5||hr()<5;
  if(k==='browse')return go(night||R()<.5?'couch':'upright',45);if(k==='couch'&&night)return go('doze',50+R()*70);if(k==='doze')return bed(hr());if(k==='cook')return go('dinner',20);if(k==='sleep'&&hr()>5&&hr()<11)return go('stretch',5);if(k==='knock')return go('door',5);if(k==='door')return go('pizza',20);if(k==='ring')return go('talk',15+R()*20);
+ // a friend's visit: some calls end with the friend coming over
+ if(k==='rap')return go('greet',5);if(k==='greet')return go('chat',40);if(k==='chat')return go('catch',15);if(k==='catch')return go('party',15);if(k==='party')return go('bye',5);
+ if(k==='bye')n.social=100;
  if(st.out){st.out=0;st.carry='';if(k==='work')st.carry='case';if(k==='shop'){st.groc+=6;st.carry='bag'}if(k==='friends')n.social=cl(n.social+60);return go('idle',5)}
- if(k==='dinner'||k==='pizza')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='talk')n.social=cl(n.social+40);if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
+ if(k==='dinner'||k==='pizza')n.food=cl(n.food+62);if(k==='shower')n.clean=100;if(k==='talk'){n.social=cl(n.social+40);if(hr()>11&&hr()<20&&R()<.25)return go('rap',5)}if(k==='water')st.plant.w=100;if(k==='snack'){n.food=cl(n.food+20);return bed(hr())}decide()}
 function tick(){st.t+=5*MIN;const k=st.act.k,n=st.n,z=k==='sleep'||k==='doze';
- n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({couch:.9,upright:.9,walk:2.4,friends:.9}[k]||(HOBBIES.includes(k)?4:0))-.4;n.social-=.13;n.clean-=.26;
+ n.food-=z?.16:.42;n.rest+=z?1.15:-.47;n.fun+=z?0:({couch:.9,upright:.9,walk:2.4,friends:.9,chat:1,catch:4,party:4}[k]||(HOBBIES.includes(k)?4:0))-.4;n.social-=.13;n.clean-=.26;
  if(k==='work'&&n.food<50)n.food=80;if(k==='friends'&&n.food<50)n.food=85;
  for(const x in n)n[x]=cl(n[x]);
  if(st.t>PLANTED){const p=st.plant;if(!thirsty())p.g=Math.min(5,p.g+1/2880);p.w=cl(p.w-.15)}
@@ -89,15 +92,17 @@ const specs=(x,y,side)=>{const t=c.getTransform(),X=Math.round(t.a*x+t.e),Y=Math
  c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle=B;if(side){box(1,-2,5,3);p(-5,-2,6,1)}else{box(-5,-2,4,3);box(1,-2,4,3);p(-1,-2,2,1)};c.restore()};
 function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.lineCap=c.lineJoin='round';
  const H=o.halo,f0=o.f||0,f=f0?1:0;c.strokeStyle=H?W:B;c.lineWidth=H?LW+10:LW;
- const hd=(cy,r,x=0)=>{c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
+ const hd=(cy,r,x=0)=>{if(o.hair)for(const m of[-1,0,1])ln(x+m*6,cy-12,x+m*11,cy-23+Math.abs(m)*3);c.beginPath();c.arc(x,cy,r+(H?3:0),0,7);c.fillStyle=W;c.fill();c.stroke()};
  // along the sofa: leaning back on the arm with his knees up and the book against them
  // reading: o.f is 0 before he puts his glasses on, 1 while he does, and 2 after
  if(p==='lie'){hd(-112,13,-68);ln(-64,-99,-34,-47,14,-90,36,-46);ln(-59,-90,-38,-70,-10,-82);bookSide(-8,-84);if(f0===1)ln(-61,-94,-42,-92,-49,-107);if(f0&&!H)specs(-68,-112,1)}
  // asleep in the same spot: head back, with the book tipped onto his chest. o.f is how far his chest has risen
  else if(p==='doze'){const u=-f0;hd(-109+u,13,-74);ln(-68,-97+u,-34,-47,14,-90,36,-46);bookSide(-14,-58+u,-.52);ln(-62,-90+u,-46,-62+u,-24,-68+u);if(!H)specs(-74,-109+u,1)}
  // sitting straight on the sofa, facing us, with the book, his dinner, a pizza or his guitar
- else if(p==='front'||p==='dinner'||p==='guitar'||p==='pizza'){hd(-117,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);
-  if(p==='pizza'){ln(0,-98,-22,-82,-14,-66);bx(-16,-66,32,8);const[sx,sy]=f?[15,-107]:[20,-76];ln(0,-98,28,-86,sx+6,sy);c.beginPath();c.moveTo(sx-4,sy-5);c.lineTo(sx+10,sy-3);c.lineTo(sx,sy+9);c.closePath();c.fillStyle=W;c.fill();c.stroke()}
+ else if(p==='front'||p==='dinner'||p==='guitar'||p==='pizza'||p==='sit'){const up=p==='sit'&&f0===4?-4:0;hd(-117+up,13);bx(-13,-38,26,H?36:0,W,0);ln(0,-101+up,0,-46);ln(-13,0,-15,-38,0,-46,15,-38,13,0);
+  // chatting: hands on his knees, two gestures while he talks, and two beats of laughing
+  if(p==='sit'){if(H)bx(-18,-94,36,36,W,0);const arm=(m,...a)=>ln(0,-98,...a.map((v,i)=>i&1?v:v*m));if(f0>2){for(const m of[-1,1]){arm(m,22,-82,6,-68);ln(m*22,-126+up,m*28,-131+up)}}else{arm(-1,18,-78,13,-58);f0===1?arm(1,20,-90,30,-108):f0===2?arm(1,20,-84,36,-90):arm(1,18,-78,13,-58)}}
+  else if(p==='pizza'){ln(0,-98,-22,-82,-14,-66);bx(-16,-66,32,8);const[sx,sy]=f?[15,-107]:[20,-76];ln(0,-98,28,-86,sx+6,sy);c.beginPath();c.moveTo(sx-4,sy-5);c.lineTo(sx+10,sy-3);c.lineTo(sx,sy+9);c.closePath();c.fillStyle=W;c.fill();c.stroke()}
   else if(p==='guitar'){ln(8,-68,46,-86);ci(6,-68,9);ci(-12,-60,14);ln(0,-98,24,-96,31,-79);ln(0,-98,-24,-88,-10,f?-54:-68)}
   else if(p==='front'){f0===1?ln(-20,-70,0,-98,28,-92,24,-109):ln(-20,-70,0,-98,20,-70);book(0,-64);if(f0&&!H)specs(0,-117)}else{ln(0,-98,-22,-82,-12,-70);if(f)ln(0,-98,26,-88,9,-106);else ln(0,-98,24,-80,9,-76);bowl(0,-72)}}
  // on the phone: receiver at his ear, and the other hand moves while he talks
@@ -108,6 +113,12 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
  // holding something out, with the pizza box if o.box
  else if(p==='give'){const u=f?-5:0;hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,10,-88+u,24,-90+u);if(o.box)bx(14,-98+u,30,8)}
  else if(p==='wave'){hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,-13,-73);ln(0,-116,20,-116,f?30:18,-140)}
+ // one hand up for a high five; o.f is 1 when they touch
+ else if(p==='five'){hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,-13,-73);f?ln(0,-116,18,-122,31,-144):ln(0,-116,18,-108,20,-132)}
+ // playing catch: ready, winding up, letting go, rubbing his head, picking up the ball, and oops
+ else if(p==='throw'){if(f0===4){hd(-84,13,42);ln(28,-76,-6,-60);ln(-14,0,-14,-32,-6,-60,10,-32,8,0);ln(24,-74,30,-44,38,-16)}
+  else{hd(f0===3?-136:-139,13,f0===3?-5:0);ln(f0===3?-2:0,-123,0,-64);ln(-12,0,0,-64,12,0);
+   if(f0===5)for(const m of[-1,1])ln(0,-116,m*26,-122,m*17,-146);else{if(f0)ln(0,-116,-(f0===1?-1:1)*13,-73);f0===0?(ln(0,-116,14,-88,26,-94),ln(0,-116,20,-106,28,-108)):f0===1?ln(0,-116,-16,-120,-20,-144):f0===2?ln(0,-116,18,-116,34,-122):ln(-1,-116,24,-124,11,-146)}}}
  else if(p==='jumprope'){const u=f?-13:0;hd(-139+u,13);ln(0,-123+u,0,-64+u);ln(-9,u,-5,-32+u,0,-64+u,5,-32+u,9,u);for(const m of[-1,1])ln(0,-114+u,m*16,-94+u,m*28,-88+u);c.beginPath();c.moveTo(-28,-88+u);c.bezierCurveTo(-52,f?31:-215,52,f?31:-215,28,-88+u);c.stroke()}
  else if(p==='hula'){const q=[-8,0,8,0][f0],t=[-.16,.1,.16,-.1][f0];hd(-139,13,-q/2);ln(-q/2,-123,q,-68);ln(-12,0,q-6,-34,q,-68,q+6,-34,12,0);for(const m of[-1,1])ln(-q/2,-114,m*20,-118,m*28,-136);c.beginPath();c.ellipse(q*1.4,-78,32,8,t,0,7);c.stroke()}
  else if(p==='bubbles'){hd(-139,13);ln(0,-123,0,-64);ln(-12,0,0,-64,12,0);ln(0,-116,-13,-73);ln(0,-116,20,-104,24,-124);ci(24,-131,5)}
@@ -136,13 +147,18 @@ function guy(x,y,p,o={}){c.save();c.translate(x,y);c.scale(o.flip?-1:1,1);c.line
 // One picture every BEAT ms. The Kindle's quick black and white refresh takes about 260 ms, so this leaves it room to load the next one.
 // The scenes loop every LOOP beats, and something moves on every beat. The bathroom is off the right edge.
 // Rooms from left to right: kitchen, living room, bedroom.
-const SP={sleep:1285,shower:1540,browse:846,couch:674,doze:674,upright:647,dinner:733,cook:306,dance:1190,jumprope:1190,hula:828,magic:828,balloon:1110,boxing:1190,handstand:1190,yoyo:205,bubbles:1096,knock:210,door:128,pizza:733,guitar:733,sweep:1160,meditate:205,plane:826,pushups:1190,stretch:1262,juggle:210,coffee:306,idle:210,ring:210,talk:190,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
+const SP={sleep:1285,shower:1540,browse:846,couch:674,doze:674,upright:647,dinner:733,cook:306,dance:1190,jumprope:1190,hula:828,magic:828,balloon:1110,boxing:1190,handstand:1190,yoyo:205,bubbles:1096,knock:210,rap:210,door:128,greet:128,bye:128,chat:733,catch:1235,party:1235,pizza:733,guitar:733,sweep:1160,meditate:205,plane:826,pushups:1190,stretch:1262,juggle:210,coffee:306,idle:210,ring:210,talk:190,water:312,snack:370},DOOR=58,SWITCH=1088,PACE=40,BEAT=500,LOOP=96;let look=-1,beat=0,foot=0,sky=0;
 // flick is 1 while he reaches for the light switch and 2 just after he flips it
 const ROOMS=3,roomAt=x=>cl(Math.floor(x/RW),0,ROOMS-1);
 const vis={x:150,on:true,walk:false,dir:1,lit:true,flick:0},aim=()=>st.out?DOOR:SP[st.act.k],wantLit=()=>!!st.out||st.act.k!=='sleep'&&st.act.k!=='snack';
-const snap=()=>{vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
-const settled=()=>vis.x===aim()&&vis.on===!st.out&&vis.lit===wantLit()&&!vis.flick;
-function move(by){if(!st.out&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
+// the friend: where they stand in each part of a visit. They come and go by the front door, and walk with him from place to place
+const PAL={greet:62,chat:650,catch:1100,party:1120,bye:62},pal={x:62,on:false,walk:false,dir:1,foot:1};
+const palSet=()=>pal.on===(st.act.k in PAL)&&(!pal.on||pal.x===PAL[st.act.k]);
+const palMove=by=>{const g=PAL[st.act.k];pal.walk=false;if(!g||st.out)pal.on=false;else if(!pal.on){if(vis.x===aim()||g!==PAL.greet){pal.on=true;pal.x=PAL.greet}}
+ else if(pal.x!==g){const d=g-pal.x;pal.dir=Math.sign(d);if(Math.abs(d)<=by)pal.x=g;else{pal.x+=pal.dir*by;pal.walk=true;pal.foot++}}};
+const snap=()=>{pal.on=st.act.k in PAL;pal.walk=false;if(pal.on)pal.x=PAL[st.act.k];vis.on=!st.out;vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
+const settled=()=>vis.x===aim()&&vis.on===!st.out&&vis.lit===wantLit()&&!vis.flick&&palSet();
+function move(by){palMove(by);if(!st.out&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
  if(vis.flick===1){vis.lit=!vis.lit;vis.flick=2;return}vis.flick=0;
  const sw=vis.lit!==wantLit(),g=sw?SWITCH:aim(),d=g-vis.x;
  if(Math.abs(d)<=by){vis.x=g;vis.walk=false;if(sw)vis.flick=1;else if(st.out)vis.on=false}else{vis.dir=Math.sign(d);vis.x+=vis.dir*by;vis.walk=true;foot++}}
@@ -188,6 +204,16 @@ const art=(w,h,lit)=>{const id=[w,h,lit]+'';if(arts[id])return arts[id];const m=
  const im=g.getImageData(0,0,w,h),d=im.data,v=new Float32Array(w*h);for(let i=0;i<v.length;i++){const q=d[i*4]/255;v[i]=255*(lit?q:q**1.5*.55)}
  for(let i=0;i<v.length;i++){let q=v[i];if(RENDER){const x=i%w,e=q-(q=q<128?0:255);if(x<w-1)v[i+1]+=e*7/16;if(x)v[i+w-1]+=e*3/16;v[i+w]+=e*5/16;if(x<w-1)v[i+w+1]+=e/16}d[i*4]=d[i*4+1]=d[i*4+2]=q}
  g.putImageData(im,0,0);return arts[id]=m};
+// a speech bubble with its tail pointing at x,y, and dots that come one by one
+const says=(x,y,n)=>{bx(x-19,y-28,38,18);bx(x-3,y-13,6,6,W,0);ln(x-5,y-10,x,y-4,x+5,y-10);for(let i=0;i<=n;i++)bx(x-12+i*10,y-21,4,4,B,0)};
+// a game of catch, 24 beats around: two good throws, then one that bounces off the friend's head
+const CATCH=(()=>{const h=SP.catch,p=PAL.catch,fly=u=>[h-36+(p-h+72)*u,-122-Math.sin(u*Math.PI)*42],hold=[h-32,-102],wind=[h+20,-152],hold2=[p+32,-102],wind2=[p-20,-152];
+ return{ball:[hold,wind,fly(.15),fly(.5),fly(.85),hold2,wind2,fly(.85),fly(.5),fly(.15),hold,wind,fly(.2),fly(.65),[p+20,-150],[p+34,-176],[p+44,-90],[p+44,-7],[p+44,-7],[p+42,-9],wind2,fly(.85),fly(.5),fly(.15)],
+  him:[0,1,2,0,0,0,0,0,0,0,0,1,2,0,5,5,5,5,5,0,0,0,0,0],them:[0,0,0,0,0,0,1,2,0,0,0,0,0,0,3,3,3,3,3,4,1,2,0,0]}})();
+// what each of them is doing in each part of a visit, on beat b: a pose and its frame
+const VISIT={greet:b=>{const q=b%8,s=q<2||q>5?['wave',b&1]:['five',q&1];return[s,s]},bye:b=>[['wave',b&1],['wave',b+1&1]],
+ chat:b=>{const q=b%16,g=1+(b&1);return q<6?[['sit',0],['sit',g]]:q<12?[['sit',g],['sit',0]]:[['sit',3+(b&1)],['sit',4-(b&1)]]},
+ catch:b=>[['throw',CATCH.him[b%24]],['throw',CATCH.them[b%24]]],party:b=>[['dance',b%8],['dance',(b+4)%8]]};
 function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY,b=beat%LOOP,pf=b&1;
  const rm=look>=0?look:roomAt(vis.x);
  room=rm;if(DEMO)clock=st.t;
@@ -195,10 +221,10 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  // walls between the rooms, with open doorways
  for(let i=1;i<ROOMS;i++)bx(RW*i-12,0,24,F-190,B,0);
  // kitchen: front door, counter + sink, fridge
- const open=k==='door'&&here;bx(24,F-178,78,178);if(open){c.beginPath();c.moveTo(24,F-178);c.lineTo(6,F-186);c.lineTo(6,F);c.lineTo(24,F);c.fillStyle=W;c.fill();c.stroke()}else ci(92,F-84,5,B,0);
+ const open=k==='door'&&here||pal.on&&pal.x<112,duo=here&&VISIT[k]?VISIT[k](b):0;bx(24,F-178,78,178);if(open){c.beginPath();c.moveTo(24,F-178);c.lineTo(6,F-186);c.lineTo(6,F);c.lineTo(24,F);c.fillStyle=W;c.fill();c.stroke()}else ci(92,F-84,5,B,0);
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
- houseplant(148,F);phone(k==='ring'&&here,k==='talk'&&here);
+ if(!vis.on||vis.x>=150)houseplant(148,F);phone(k==='ring'&&here,k==='talk'&&here);
  bx(254,F-204,134,98);clouds(256,F-202,130,94);plant(370,F-108,st.plant.g,thirsty());
  const snack=k==='snack'&&here;
  if(snack){bx(404,F-182,60,182);bx(464,F-182,10,182);for(const y of[142,102,62])ln(404,F-y,464,F-y);bx(414,F-160,10,18);ci(446,F-151,7);bx(432,F-116,20,14);ci(418,F-71,7);ci(436,F-71,7)}
@@ -217,25 +243,31 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  const br=Math.round(2-2*Math.cos(b*Math.PI/3))*2;c.save();c.translate(RW*ROOMS,0);c.scale(-1,1);bx(10,F-85,12,85);bx(188,F-54,12,54);bx(18,F-48,172,30);bx(24,F-60,46,18);
  if(asleep){c.lineCap='round';c.lineWidth=LW;ci(50,F-68,15,W);c.beginPath();c.moveTo(68,F-46);c.quadraticCurveTo(72,F-78-br,106,F-75-br);c.lineTo(172,F-68-br/2);c.quadraticCurveTo(188,F-64,188,F-46);c.closePath();c.fillStyle=W;c.fill();c.stroke()}c.restore();
  // the pizza delivery: hands over the box, then waves
- if(open){guy(60,F,b%8<4?'give':'wave',{f:pf,box:1});ln(44,F-146,80,F-146)}
- if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':k==='couch'?'lie':k==='upright'?'front':k==='door'?'give':k==='doze'||k==='dinner'||k==='pizza'||k==='talk'||HOBBIES.includes(k)||k==='stretch'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
-  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner'?'bowl':k==='pizza'&&'box',box:b%8>3,flip:ck||ps==='talk'||ps==='plane'||ps==='give'||ps==='magic'||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:ps==='lie'||ps==='front'?Math.min(b,2):vis.flick?vis.flick-1:ps==='doze'?br/2:MOVES[ps]?b%8:ps==='coffee'?+(b%4===3):['hula','yoyo','boxing','handstand'].includes(ps)?b%4:ps==='magic'?b%8:ps==='balloon'?b%12:ps==='plane'?+(b%12<1||b%12>10):ps==='meditate'?[3,6,10,13,15,13,10,6][b%8]:pf};
-   guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'||ps==='doze'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}guy(gx,F,ps,o)}}
+ if(k==='door'&&here){guy(60,F,b%8<4?'give':'wave',{f:pf,box:1});ln(44,F-146,80,F-146)}
+ // the friend, with spiky hair so we can tell them apart
+ if(pal.on){const[q,f]=pal.walk?['walk',pal.foot]:duo?duo[1]:['stand',pf],o={hair:1,f,flip:pal.walk&&pal.dir<0};guy(pal.x,F,q,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);guy(pal.x,F,q,o)}
+ if(vis.on&&!asleep){const ps=vis.flick?'reach':vis.walk?'walk':!here?'stand':duo?duo[0][0]:k==='couch'?'lie':k==='upright'?'front':k==='door'?'give':k==='doze'||k==='dinner'||k==='pizza'||k==='talk'||HOBBIES.includes(k)||k==='stretch'?k:k==='browse'?'reach':k==='cook'?'use':k==='water'?'water':k==='snack'?'eat':k!=='shower'?'stand':0;
+  if(ps){const ck=ps==='use',gx=ck?vis.x+14:vis.x,o={carry:k==='dinner'?'bowl':k==='pizza'&&'box',box:b%8>3,flip:ck||duo&&k!=='party'||ps==='talk'||ps==='plane'||ps==='give'||ps==='magic'||!!vis.flick||ps==='walk'&&vis.dir<0,f:ps==='walk'?foot:duo?duo[0][1]:ps==='lie'||ps==='front'?Math.min(b,2):vis.flick?vis.flick-1:ps==='doze'?br/2:MOVES[ps]?b%8:ps==='coffee'?+(b%4===3):['hula','yoyo','boxing','handstand'].includes(ps)?b%4:ps==='magic'?b%8:ps==='balloon'?b%12:ps==='plane'?+(b%12<1||b%12>10):ps==='meditate'?[3,6,10,13,15,13,10,6][b%8]:pf};
+   const byDoor=vis.x<150;if(!byDoor)guy(gx,F,ps,{...o,halo:1});c.strokeStyle=B;bx(0,F,RW*ROOMS,32,B,0);if(ps==='lie'||ps==='doze'){bx(588,F-60,204,58,W,0);sofa(590,F,0)}guy(gx,F,ps,o);if(byDoor)houseplant(148,F)}} // he passes behind the plant
  if(k==='water'&&here){const q=b%3;for(let i=0;i<2;i++)ln(362+i*5,F-146+(q+i)%3*7,362+i*5,F-142+(q+i)%3*7)}
  // thinking dots while he reads, z's while he sleeps, steam from the bathroom, and a fly in any room without him
- if((k==='dance'||k==='guitar')&&here)floaters(q=>{const z=Math.min(q,9),x=vis.x+44+z*7+(z&1)*4,y=F-116-z*9;if(q===10)pop(x+4,y-8,7);else if(q<10){ci(x,y,3,B);ln(x+4,y,x+4,y-18,x+12,y-14)}});
+ if((k==='dance'||k==='guitar'||k==='party')&&here)floaters(q=>{const z=Math.min(q,9),x=vis.x+44+z*7+(z&1)*4,y=F-116-z*9;if(q===10)pop(x+4,y-8,7);else if(q<10){ci(x,y,3,B);ln(x+4,y,x+4,y-18,x+12,y-14)}});
  // the plane loops around the room and comes back to his hand
  if(k==='plane'&&here){const t=b%12/12*Math.PI*2,x=vis.x-132+Math.cos(t)*94,y=F-138-Math.sin(t)*24,d=t<Math.PI?-1:1;c.beginPath();c.moveTo(x+d*13,y);c.lineTo(x-d*11,y-8);c.lineTo(x-d*6,y);c.lineTo(x-d*11,y+7);c.closePath();c.fillStyle=W;c.fill();c.stroke()}
  if(k==='sweep'&&here&&pf)for(const[u,v]of[[64,-5],[72,-12],[80,-4]])ci(vis.x+u,F+v,2,B,0);
  if(k==='juggle'&&here)for(let i=0;i<3;i++){const t=(b+i*4)%12,u=t%6/6*Math.PI;ci(vis.x+(t<6?-1:1)*Math.cos(u)*34,F-98-Math.sin(u)*82,4,B)}
  if(k==='coffee'&&here&&b%4<3)for(let i=0;i<2;i++){const q=(b+i*2)%4;ln(vis.x+31+i*6,F-121-q*5,vis.x+34+i*6-(q&1)*6,F-128-q*5)}
  if(k==='pushups'&&here&&!pf)for(const[u,v]of[[66,-62],[72,-50]])ln(vis.x+u,F+v,vis.x+u+7,F+v-4);
- if(k==='knock'&&here&&pf)for(const v of[-128,-114,-100])ln(110,F+v,118,F+v-(v+114)*-.3);
+ if((k==='knock'||k==='rap')&&here&&pf)for(const v of[-128,-114,-100])ln(110,F+v,118,F+v-(v+114)*-.3);
  if(k==='bubbles'&&here)floaters(q=>{const z=Math.min(q,9),x=vis.x+38+z*13,y=F-134-z*5+(z&1)*5,n=5+z;q<10?ci(x,y,n):q===10&&pop(x,y,9)});
  if(k==='magic'&&here&&b%8===2)pop(vis.x-28,F-108,9);
  // the balloon grows until it pops, and the bits fall
  if(k==='balloon'&&here){const t=b%12,z=5+t*2.6;if(t<8)ci(vis.x+17+z,F-137,z);else if(t===8)pop(vis.x+38,F-137,16);else for(const[u,v]of[[26,0],[40,8],[52,-4]])bx(vis.x+u,F-130+v+(t-9)*34,5,5,B,0)}
- if((k==='ring'||k==='knock')&&here&&pf){ln(vis.x,F-176,vis.x,F-166);bx(vis.x-2,F-162,4,4,B,0)}
+ if((k==='ring'||k==='knock'||k==='rap')&&here&&pf){ln(vis.x,F-176,vis.x,F-166);bx(vis.x-2,F-162,4,4,B,0)}
+ if(k==='greet'&&here&&duo[0][0]==='five'&&pf)for(const m of[-1,0,1])ln(95+m*9,F-157+Math.abs(m)*3,95+m*15,F-166+Math.abs(m)*5);
+ if(k==='chat'&&here){const q=b%16;if(q<12)says(q<6?pal.x:vis.x,F-(q<6?144:138),q%3)}
+ if(k==='catch'&&here){const q=b%24,[x,y]=CATCH.ball[q];ci(x,F+y,6);if(q===14)pop(x,F+y,9);
+  if(q>14&&q<19)for(let i=0;i<3;i++){const a=q*.9+i*2.1;ci(pal.x-5+Math.cos(a)*22,F-168+Math.sin(a)*6,3,B,0)}}
  // the cord stretches to him, and he takes turns talking and listening
  if(k==='talk'&&here){const q=b%12;c.beginPath();c.moveTo(PHONE.x+16,PHONE.y+26);c.quadraticCurveTo(PHONE.x+24,PHONE.y+70,vis.x-18,F-128);c.stroke();
   if(q<8){bx(206,F-190,38,20);ln(208,F-168,204,F-160,214,F-170);for(let i=0;i<=q%3;i++)bx(213+i*10,F-182,4,4,B,0)}}
@@ -250,7 +282,7 @@ function draw(){const k=st.act.k,here=vis.on&&settled(),asleep=k==='sleep'&&here
  if(rm===1&&$('art').naturalWidth){const X=vc.canvas.width/buf.width,Y=vc.canvas.height/buf.height,x=Math.round(ART.x*X),y=Math.round(ART.y*Y);vc.drawImage(art(Math.round((ART.x+ART.w)*X)-x,Math.round((ART.y+ART.h)*Y)-y,vis.lit),x,y)}}
 
 // ---------- page
-let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',dance:'Dancing.',magic:'Doing a magic trick.',balloon:'Blowing up a balloon.',boxing:'Shadow boxing.',handstand:'Doing a handstand.',yoyo:'Playing with a yo-yo.',jumprope:'Jumping rope.',hula:'Hula hooping.',bubbles:'Blowing bubbles.',knock:'Someone is at the door.',door:'The pizza is here.',pizza:'Eating pizza on the sofa.',guitar:'Playing guitar.',sweep:'Sweeping.',meditate:'Meditating.',plane:'Flying a paper plane.',pushups:'Doing push-ups.',stretch:'Stretching.',juggle:'Juggling.',coffee:'Having coffee by the window.',ring:'The phone is ringing.',talk:'On the phone.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
+let speed=2,acc=0,last=0,sn=-1,ui=0,sv=0;const SAY={sleep:'Asleep.',cook:'Cooking.',dance:'Dancing.',magic:'Doing a magic trick.',balloon:'Blowing up a balloon.',boxing:'Shadow boxing.',handstand:'Doing a handstand.',yoyo:'Playing with a yo-yo.',jumprope:'Jumping rope.',hula:'Hula hooping.',bubbles:'Blowing bubbles.',knock:'Someone is at the door.',door:'The pizza is here.',rap:'Someone is at the door.',greet:'A friend is here!',chat:'Talking with a friend.',catch:'Playing catch with a friend.',party:'Dancing with a friend.',bye:'Saying goodbye.',pizza:'Eating pizza on the sofa.',guitar:'Playing guitar.',sweep:'Sweeping.',meditate:'Meditating.',plane:'Flying a paper plane.',pushups:'Doing push-ups.',stretch:'Stretching.',juggle:'Juggling.',coffee:'Having coffee by the window.',ring:'The phone is ringing.',talk:'On the phone.',dinner:'Eating dinner on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
 const press=(id,a,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset[a]===v)};
 const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.out&&!vis.on?'Nobody home.':vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[st.act.k]}`;
 const KEY='stick-apartment-2',save=()=>{try{localStorage.setItem(KEY,JSON.stringify({st,speed}))}catch{}};
@@ -264,7 +296,7 @@ function start(d){
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
    const pose=R()<.5?'couch':'upright',loop=[],shot=()=>{sky++;draw();kitchen.loop.push(mark());loop.push(rc.toDataURL('image/png'))},act=k=>{st.out=0;st.act={k,u:Infinity}};act('sleep');snap();st.plant={g:3,w:10};
-   for(const [k,beats] of [['sleep',12],['stretch',16],['browse',8],[pose,20],['plane',24],['cook',24],['dinner',20],['water',12],['coffee',16],['juggle',12],['yoyo',12],['meditate',16],['ring',8],['talk',24],['knock',8],['door',8],['pizza',14],['hula',12],['magic',16],['shower',24],['dance',16],['pushups',12],['sweep',12],['bubbles',14],['balloon',12],['jumprope',12],['boxing',12],['handstand',12],['guitar',18],['browse',8],['couch',20],['doze',22],['sleep',18],['snack',18],['sleep',0]]){
+   for(const [k,beats] of [['sleep',12],['stretch',16],['browse',8],[pose,20],['plane',24],['cook',24],['dinner',20],['water',12],['coffee',16],['juggle',12],['yoyo',12],['knock',8],['door',8],['pizza',14],['hula',12],['magic',16],['meditate',16],['ring',8],['talk',24],['rap',8],['greet',12],['chat',32],['catch',24],['party',16],['bye',10],['shower',24],['dance',16],['pushups',12],['sweep',12],['bubbles',14],['balloon',12],['jumprope',12],['boxing',12],['handstand',12],['guitar',18],['browse',8],['couch',20],['doze',22],['sleep',18],['snack',18],['sleep',0]]){
     act(k);while(!settled()){move(PACE);if(!settled()){beat++;shot()}}for(beat=0;beat<beats;beat++)shot();if(k==='water')st.plant.w=100}
    window.__frames={intro:[],loop,ms:BEAT,kitchen,key:'tour'+pose};document.title='ready';return}
   // intro: how he got here since the last redraw. loop: what he is doing now.
