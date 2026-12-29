@@ -62,7 +62,7 @@ const bed=()=>go('sleep',until(off(new Date(st.t+(hr()<12?0:DAY)))?rnd(8,9.2):rn
 function decide(){const h=hr(),d=today(),did=d.did,free=off(D()),once=k=>!did[k]&&(did[k]=1);
  if(h<5||h>=d.bed-.1)return R()<.15?go('snack',10):bed(); // some nights he sneaks a snack on the way to bed
  const work=!free&&h<11&&!did.work,left=((work?d.leave:d.bed)-h)*60,fit=(a,b)=>Math.min(rnd(a,b),left),cook=(a,b)=>{st.groc--;go('cook',fit(a,b))};
- if(work&&left<5){did.work=1;return leave('work',until(rnd(17.1,17.8)))}
+ if(work&&left<5){did.work=1;return leave('work',until(rnd(17.1,17.8))),shift()}
  if(h<12&&once('shower'))return go('shower',fit(15,25));
  if(h<10.5&&st.groc>0&&once('breakfast'))return cook(10,20);
  if(h>=12&&h<15&&st.groc>0&&once('lunch'))return cook(15,30);
@@ -82,7 +82,16 @@ function decide(){const h=hr(),d=today(),did=d.did,free=off(D()),once=k=>!did[k]
  if(night||!todo.length||R()<.35)return go(night||R()<.5?'couch':'upright',fit(35,80),['browse']);
  // mostly something wild, and not one he did lately
  const wild=WILDS.filter(k=>!st.recent.includes(k)),from=R()<.65?wild:todo.filter(k=>!WILDS.includes(k)||wild.includes(k)),k=from[Math.floor(R()*from.length)];did[k]=1;if(WILDS.includes(k))st.recent=[k,...st.recent].slice(0,32);go(k,fit(...HOBBY[k]))}
+// The working day: he leaves a note on the door, spends the day at the office, and comes home when the note says. It has its own dice, so
+// what he does in the evening doesn't depend on what he did at work.
+const CHORES=['sheet','copies','cooler','hold','stamp','vending','pencils','elevator','files','awake','spin','jam'];
+function shift(){const a=st.act,to=a.u,m=5*MIN,r=mul(LIFE+Math.floor(st.t/DAY)*97),noon=new Date(st.t).setHours(12,0,0,0),end=to-3*m,plan=[];let t=a.from+4*m,ate=0;
+ const add=(k,n)=>{const u=Math.min(t+n*m,end-3*m);if(u>t)plan.push({k:'office-'+k,from:t,u,pre:[],office:1});t=Math.max(t,u)},mix=()=>[...CHORES].map(k=>[r(),k]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+ let todo=mix(),n=0;add('clockin',2);add('email',5+Math.floor(r()*3));
+ while(t<end-3*m){if(!ate&&t>=noon){ate=1;n=0;add('lunch',6);continue}n++;if(n===2){add(ate?'meeting2':'meeting',7+Math.floor(r()*4));continue}if(!todo.length)todo=mix().filter(k=>!plan.slice(-3).some(p=>p.k==='office-'+k));add(todo.pop(),4+Math.floor(r()*4));if(end-3*m-t<3*m)plan[plan.length-1].u=t=end-3*m}
+ plan.push({k:'office-clockwatch',from:t,u:end,pre:[],office:1},{k:'work',from:end,u:to,pre:[],out:1,back:to});a.u=a.from+4*m;for(const p of plan)p.back=to;a.back=to;st.shift=plan}
 function finish(){const k=st.act.k,h=hr();
+ if(st.shift?.length){st.act=st.shift.shift();return}
  if(st.act.tell&&told(st.act.tell))return;
  if(k==='cook')return go('dinner',h<11?15:rnd(20,30));
  if(k==='snack'||k==='doze')return bed();
@@ -185,7 +194,7 @@ const PAL={greet:62,chat:650,catch:1100,party:1120,bye:62},pal={x:62,on:false,wa
 const palSet=()=>pal.on===(K() in PAL)&&(!pal.on||pal.x===PAL[K()]);
 const palMove=by=>{const g=PAL[K()];pal.walk=false;if(!g||gone())pal.on=false;else if(!pal.on){if(vis.x===aim()||g!==PAL.greet){pal.on=true;pal.x=PAL.greet}}
  else if(pal.x!==g){const d=g-pal.x;pal.dir=Math.sign(d);if(Math.abs(d)<=by)pal.x=g;else{pal.x+=pal.dir*by;pal.walk=true;pal.foot++}}};
-const snap=()=>{pal.on=K() in PAL;pal.walk=false;if(pal.on)pal.x=PAL[K()];vis.on=!gone();vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
+let away=false;const snap=()=>{away=!!st.act.office;pal.on=K() in PAL;pal.walk=false;if(pal.on)pal.x=PAL[K()];vis.on=!gone();vis.walk=false;vis.flick=0;vis.lit=wantLit();vis.x=aim()};
 const settled=()=>vis.x===aim()&&vis.on===!gone()&&vis.lit===wantLit()&&!vis.flick&&palSet();
 function move(by){palMove(by);if(!gone()&&!vis.on){vis.on=true;vis.x=DOOR}if(!vis.on)return;
  if(vis.flick===1){vis.lit=!vis.lit;vis.flick=2;return}vis.flick=0;
@@ -193,7 +202,10 @@ function move(by){palMove(by);if(!gone()&&!vis.on){vis.on=true;vis.x=DOOR}if(!vi
  if(Math.abs(d)<=by){vis.x=g;vis.walk=false;if(sw)vis.flick=1;else if(gone())vis.on=false}else{vis.dir=Math.sign(d);vis.x+=vis.dir*by;vis.walk=true;foot++}}
 const ready=()=>settled()&&!st.act.pre.length;
 // one beat of getting to the main thing: walking, or getting on with a quick thing
-let held=0;const step=by=>{if(!settled())return move(by),held=0;if(st.act.pre.length&&++held>QUICK[K()]){st.act.pre.shift();held=0;if(!settled())move(by)}};
+let held=0;const step=by=>{
+ // getting to the office and back happens out of sight
+ if(away!==!!st.act.office){if(st.act.office)snap();else{away=vis.on=false;vis.x=DOOR;vis.lit=true}}
+ if(!settled())return move(by),held=0;if(st.act.pre.length&&++held>QUICK[K()]){st.act.pre.shift();held=0;if(!settled())move(by)}};
 // things that float up and pop, each 4 beats behind the last, so new ones keep coming: q runs 0 to 11
 const pop=(x,y,r)=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;ln(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a)*(r+7),y+Math.sin(a)*(r+7))}};
 const floaters=f=>{for(let i=0;i<3;i++)f((beat+i*4)%12)};
@@ -725,6 +737,38 @@ return{
 }})());
 const chapters=n=>STORY[n].days.flatMap((d,i)=>d.map((q,j)=>n+'-'+i+'-'+j));
 for(const n in STORY)STORY[n].days.forEach((d,i)=>d.forEach((q,j)=>{const k=n+'-'+i+'-'+j;WILD[k]={x:1150,dark:q.dark,bare:q.bare,go:b=>{if(q.bare)bx(1000,0,500,FY,W,0);c.save();c.translate(1000,0);q.go(b%q.len);c.restore()}}}));
+// ---------- his job. The most ordinary place he goes: same lights, same desk, same clock
+const OFFICE={},office=(k,say,len,go)=>OFFICE['office-'+k]={say,len,go};
+{const chairs=x=>{bx(x-20,F-43,38,8);ln(x-22,F-46,x-29,F-98);ln(x,F-35,x,F-10);ln(x-18,F-3,x,F-10,x+18,F-3)},legs=[[24,-3,25,43],[20,-3,17,43]],
+ sitter=(x,h,a,d,o={})=>{chairs(x);man(x,F-46,[h,[0,0],a,d,...legs],o)},
+ desk=(x=176,w=176)=>{bx(x,F-76,w,10);bx(x+w-54,F-66,46,66);for(const v of[44,22])ln(x+w-54,F-v,x+w-8,F-v);for(const v of[55,33,11])ln(x+w-36,F-v,x+w-26,F-v);ln(x+8,F-66,x+8,F)},
+ screen=(x,w=84,h=58)=>{bx(x-6,F-90,12,14);bx(x-w/2,F-90-h,w,h)},keys=x=>bx(x-20,F-81,40,5),
+ type=b=>[[22,-34+(b&1)*2,48,b&1?-38:-33],[20,-36,42,b&1?-33:-38]],
+ plantpot=x=>{shape([[x-13,F-28],[x+13,F-28],[x+9,F],[x-9,F]]);for(const[u,v]of[[-20,-62],[0,-78],[20,-62]])shape([[x,F-28],[x+u-7,F-28+v*.5,x+u,F-28+v+16],[x+u+8,F-28+v*.4,x,F-28]])},
+ tie=(x,y)=>shape([[x-3,y],[x+3,y],[x+5,y+22],[x,y+29],[x-5,y+22]]),
+ copier=(b,on,open)=>{bx(236,F-92,112,92);bx(230,F-104,124,12);ln(236,F-52,348,F-52);bx(318,F-86,22,14);if(open){bx(250,F-46,66,40);shape([[250,F-6],[316,F-6],[306,F+0],[240,F+0]])}else for(const v of[34,16])bx(270,F-v-6,36,6);if(on){const x=236+[0,2,4,6,8,6,4,2][b%8]*12;bx(x,F-103,14,10,B,0)}bx(200,F-60,36,6)},
+ page=(x,y)=>{bx(x-13,y-34,26,34);for(const v of[26,19,12])ln(x-7,y-v,x+7,y-v)},
+ coworker=(x,p,o={})=>man(x,F,p,{hair:1,...o}),cup=(x,y)=>bx(x-5,y-12,11,12);
+office('clockin','Clocking in.',16,b=>{bx(236,F-150,50,62);bx(244,F-142,34,16);ln(248,F-134,258,F-134);ln(264,F-134,274,F-134);const in_=b%8>2&&b%8<6;bx(300,F-156,60,74);for(let i=0;i<3;i++)for(let j=0;j<2;j++)bx(308+j*24,F-150+i*22,18,14);man(196,F,in_?(b&1?'push':'push2'):'hold');bx(in_?232:220,F-(in_?122:112),14,20);if(b%8===4)pop(262,F-120,34);coworker(118,b&1?'hold':'drink');cup(b&1?148:134,F-(b&1?98:124));coworker(48,b%4<2?'stand':'hold');plantpot(430)});
+office('email','Answering emails.',16,b=>{desk();screen(272);keys(212);const q=b%8;bx(246,F-138,52,34);if(q<6)ln(246,F-138,272,F-118,298,F-138);else ln(258,F-121,268,F-112,286,F-130);digit('9',318,F-140,4);digit(q<6?'8':'7',334,F-140,4);sitter(150,[3,-72+(b&1)],...type(b));plantpot(430)});
+office('sheet','Filling in a spreadsheet.',32,b=>{desk(176,200);screen(280,132,92);keys(212);const x=222,y=F-174;for(let i=1;i<6;i++)ln(x+i*19,y,x+i*19,y+76);for(let i=1;i<5;i++)ln(x-4,y+i*15,x+120,y+i*15);for(let i=0;i<Math.min(30,b);i++)bx(x+4+i%6*19+(i%6?1:0),y+5+Math.floor(i/6)*15,10,5,B,0);if(b<30&&b&1)bx(x+4+b%6*19,y+5+Math.floor(b/6)*15,10,5,B,0);sitter(150,[3,-72+(b&1)],...type(b));plantpot(440)});
+office('copies','Making copies.',16,b=>{copier(b,1);for(let i=0;i<=(b>>2);i++)bx(202,F-68-i*8,32,8);man(164,F,b%8<6?(b&1?'stand':[[0,-139],[0,-64],[-9,-94,-15,-73],[9,-94,15,-73],[-6,-32,-12,0],[8,-34,18,-4]]):b&1?'hold':'lean');plantpot(430)});
+office('jam','Unjamming the copier.',24,b=>{const p=b<16?b%4:0,out=b>15;copier(b,0,1);if(b<16){const u=230-p*7;shape([[u,F-34],[u+10,F-40],[u+20,F-30],[u+32,F-38],[264,F-32],[264,F-14],[u+30,F-20],[u+18,F-12],[u+8,F-22],[u,F-14]]);man(176-p*7,F,b&1?[[16,-106],[-10,-52],[22,-72,52+p*0,-26],[14,-66,46,-20],[-24,-28,-18,0],[14,-34,18,0]]:[[14,-104],[-12,-52],[22,-70,52,-26],[12,-64,46,-20],[-26,-28,-18,0],[12,-34,18,0]])}else{man(140,F,b&1?'hold':[[2,-137],[0,-64],[14,-92,28,-104],[-9,-94,-15,-73],...still]);const y=F-(b&1?100:104);shape([[160,y],[168,y-10],[178,y-2],[190,y-12],[196,y+2],[188,y+8],[178,y+4],[166,y+12]])}if(!out&&b%4===3)for(const m of[0,1])ln(130-m*8,F-150+m*14,122-m*8,F-154+m*14);bx(320,F-122,16,18,b&1?B:W);plantpot(430)});
+office('cooler','Standing at the water cooler.',24,b=>{bx(236,F-78,40,78);bx(248,F-62,16,10);shape([[242,F-84],[238,F-92],[238,F-132],[274,F-132],[274,F-92],[270,F-84]]);bx(242,F-86,28,8);ln(238,F-120+(b&1),274,F-120+(b&1));const q=b%12;if(q<5)ci(256,F-94-q*5,3+q*.4);const me=q<6;man(180,F,!me&&b%4<2?'drink':'hold');coworker(334,me&&b%4<2?'drink':'hold',{flip:1});cup(!me&&b%4<2?195:209,F-(!me&&b%4<2?122:98));cup(me&&b%4<2?319:305,F-(me&&b%4<2?122:98));if(q%6<5){const X=me?196:290;bx(X,F-184,42,22);ln(X+(me?6:36),F-162,X+(me?0:42),F-154);for(let i=0;i<=q%3;i++)bx(X+8+i*11,F-175,4,4,B,0)}plantpot(440)});
+const meet=(b,up)=>{bx(296,54,128,100);ln(308,142,412,142);ln(308,142,308,64);const n=2+(b%24>>2),P=[];for(let i=0;i<Math.min(n,6);i++)P.push(312+i*18,up?132-i*11+(i&1)*7:80+i*10-(i&1)*7);ln(...P);man(456,F,b%6<3?(b&1?'push':'push2'):b&1?'wave':'hold',{flip:1});tie(456,F-116);for(const[i,x]of[[0,80],[1,170],[2,260]]){const me=i===1,d=me?[0,2,4,7,10,13,16,0][(b>>1)%8]:0;man(x,F+14,me?[[d*.7,-138+d],[0,-64],[-14,-96,d>10?-4:-20,-74],[16,-96,22,-74],...still]:[[b+i*3&4?3:-3,-139],[0,-64],[-14,-96,-20,-74],[16,-96,b+i&2?26:20,-76],...still],{hair:!me})}bx(30,F-64,290,12);bx(50,F-52,250,52);for(const x of[80,260])page(x+28,F-64);cup(136,F-64);floor()};
+office('meeting','Sitting in a meeting.',24,b=>meet(b,0));
+office('meeting2','Sitting in another meeting.',24,b=>meet(b,1));
+office('lunch','Eating lunch at his desk.',16,b=>{desk();screen(290);const e=b%4<2,w=30-(b>>2)*5;keys(300);for(let i=0;i<3;i++)ln(258,F-136+i*14,300+(b+i&1)*12,F-136+i*14);sitter(150,[3,-72+(b&1)],e?[20,-40,20,-60]:[22,-34,46,-40],e?[24,-44,28,-62]:[20,-36,40,-38]);const x=e?168:192,y=e?F-106:F-86;bx(x,y-13,w,6);bx(x-1,y-7,w+2,3,B,0);bx(x,y-4,w,6);bx(216,F-78,34,2,B,0);shape([[222,F-78],[222,F-104],[240,F-104],[240,F-78]]);plantpot(430)});
+office('hold','On hold.',24,b=>{desk();screen(296);for(let i=0;i<=b%3;i++)bx(278+i*15,F-122,6,6,B,0);bx(222,F-86,32,10);ln(230,F-88,230,F-94);const t=b&1;sitter(150,[4,-70],[24,-54,17,-68],[22,-36,46,t?-40:-32]);shape([[163,F-128],[171,F-130],[175,F-106],[167,F-102]]);c.beginPath();c.moveTo(170,F-103);c.quadraticCurveTo(196,F-66,224,F-80);c.stroke();notes(196,F-140,b,3);plantpot(430)});
+office('stamp','Stamping forms.',16,b=>{desk();const n=b>>2;for(let i=0;i<4-n;i++)bx(262,F-84-i*8,36,8);for(let i=0;i<=n;i++)bx(310,F-84-i*8,36,8);const d=b&1;bx(208,F-80,40,4);sitter(150,[5,-70+d*2],[24,-(d?38:56),62,-(d?46:66)],[20,-34,44,-34]);const y=F-(d?80:102);bx(204,y-12,22,8);bx(211,y-24,8,12);if(d)for(const m of[-1,1])ln(215+m*22,F-88,215+m*30,F-96);plantpot(430)});
+office('vending','Getting chips from the vending machine.',32,b=>{const j=b>11&&b<22&&b&1?3:0;turned(300,F,j*.012,()=>{c.translate(-300,-F);bx(246,F-176,108,176);bx(256,F-166,66,118);for(let r=0;r<4;r++){ln(256,F-140+r*30,322,F-140+r*30);for(let i=0;i<3;i++)if(r!==1||i!==1)bx(262+i*20,F-158+r*30,13,16)}for(let i=0;i<4;i++)bx(332,F-150+i*14,10,7);bx(262,F-34,54,20)});const y=b<5?F-128:b<8?F-118+(b-5)*9:b<23?F-98:b<25?F-70+(b-23)*24:0;if(b<25)turned(289,y+8,b<5?0:b<23?.5:1,()=>bx(-7,-8,13,16));man(b>25?170:194,F,b<5?(b&1?'push':'push2'):b<12?(b&1?'stand':'lean'):b<22?(b&1?[[8,-136],[0,-64],[26,-112,48,-118],[20,-100,46,-104],[-14,-32,-22,0],[14,-34,18,0]]:[[-4,-137],[0,-64],[10,-104,24,-116],[8,-96,22,-102],[-14,-32,-22,0],[14,-34,18,0]]):b<26?(b&1?'low':'crouch'):b&1?'hold':'drink');if(b>7&&b<12)for(let i=0;i<=b%3;i++)ci(180+i*13,F-172,3,B,0);if(j)pop(242,F-112,8);if(b>25){const[u,v]=b&1?[198,-104]:[184,-130];bx(u-6,F+v-8,15,18)}plantpot(440)});
+office('pencils','Sharpening pencils.',16,b=>{desk(200,176);bx(226,F-104,30,28);ci(262,F-92,6);const a=b*Math.PI/2;ln(262,F-92,262+Math.cos(a)*15,F-92+Math.sin(a)*15);const l=46-(b%16)*2;ln(226,F-90,226-l,F-90);man(150,F,[[2,-138+(b&1)],[0,-64],[14,-108,76-l,-94+(b&1)*2],[14,-98,74-l,-86],...still]);for(let i=0;i<3;i++)ci(232+i*9,F-74-((b+i*2)%4)*0-2,2,B,0);bx(300,F-100,24,24);for(let i=0;i<4;i++)ln(303+i*6,F-100,301+i*7,F-122-(i&1)*6);for(let i=0;i<2;i++){const q=(b+i*4)%8;ci(230-q*2,F-82+q*10,2,B,0)}plantpot(440)});
+office('elevator','Waiting for the elevator.',24,b=>{const o=b<14?0:b<16?(b-13)*18:b<20?48:b<22?(22-b)*18:0,n='123456543211111123456543'[b];bx(262,F-206,36,28);digit(n,271,F-201,5);bx(226,F-170,108,170);if(o){bx(232,F-164,96,164);for(const[i,x]of[[0,248],[1,266],[2,292],[3,312],[4,280]])man(x,F,i&1?'stand':[[b&1?2:-2,-139],[0,-64],[-6,-94,-8,-73],[6,-94,8,-73],...still],{hair:i!==2,s:.9+i*.02})}c.save();c.beginPath();c.rect(230,F-168,100,168);c.clip();bx(228-o,F-166,52,170);bx(280+o,F-166,52,170);c.restore();ln(226,F-170,334,F-170);ln(226,F-170,226,F);ln(334,F-170,334,F);floor();bx(350,F-104,14,26);ci(357,F-91,3,b&1?B:W);man(180,F,b>13&&b<20?(b&1?'hold':'stand'):b&1?'stand':[[0,-139],[0,-64],[-9,-94,-15,-73],[9,-94,15,-73],[-6,-32,-12,0],[8,-34,18,-4]]);coworker(104,b%6<3?'stand':'hold');plantpot(440)});
+office('files','Filing papers.',16,b=>{const r=b>>2,q=b%4,o=q===0?18:q<3?44:18;for(const x of[256,330])bx(x,F-150,66,150);for(let i=0;i<4;i++)for(const x of[256,330]){if(x===256&&i===r)continue;ln(x,F-150+i*37,x+66,F-150+i*37);bx(x+24,F-136+i*37,18,6)}const y=F-150+r*37;bx(256-o,y+4,66+o,30);for(let i=0;i<3;i++)ln(262-o+i*10,y+4,262-o+i*10,y-6);bx(256-o,y+4,12,30);const low=r>1;man(176-(o>30?6:0),F,low?(q&1?'low':'crouch'):q&1?'push':'push2');if(q===1)page(256-o+16,y+(low?2:6));bx(272,F-172,34,22);plantpot(440)});
+office('awake','Trying to stay awake.',24,b=>{desk();screen(290);for(let i=0;i<3;i++)ln(262,F-136+i*14,306-i*8+(b&1)*6,F-136+i*14);keys(216);const q=b%24,d=q<16?q/15:0,up=q>15&&q<20;sitter(150,up?[-3,-75]:[4+d*24,-72+d*20],up?[-20,-50,-34,-40]:[22,-34,48,-34],up?[22,-50,36,-62]:[20,-36,42,-33],{hair:up});if(!up&&q>5&&q<16)for(let i=0;i<2;i++)zed(190+i*16+(b&1)*3,F-140-i*18,9+i*3);if(up)bang(148,F-160);cup(320,F-76);plantpot(430)});
+office('clockwatch','Watching the clock.',16,b=>{desk();screen(290);for(let i=0;i<4;i++){const x=258+((b*3+i*0)%16)*3;if(!i)bx(x,F-132+((b*2)%10)*2,12,8)}const t=b&1;chairs(150);man(150,F-46,[[-4,-73],[0,0],[-20,-32,-14,-14],[22,-34,48,t?-40:-32],[24,-3,25,43],[20,-3,t?34:30,t?36:43]]);for(let i=0;i<=(b>>2)%3;i++)ci(108+i*12,F-150,3,B,0);bx(330,F-94,26,18);ln(336,F-94,336,F-102,350,F-102,350,F-94);plantpot(430)});
+office('spin','Spinning in his chair.',16,b=>{desk(250,150);screen(330);const k=b%4,x=170;if(k&1)for(const m of[-1,1]){}if(k===0)sitter(x,[2,-72],[18,-36,30,-52],[16,-34,32,-42]);else if(k===2){c.save();c.translate(2*x,0);c.scale(-1,1);chairs(x);c.restore();man(x,F-46,[[2,-72],[0,0],[18,-36,30,-52],[16,-34,32,-42],...legs],{flip:1})}else{ln(x,F-35,x,F-10);ln(x-18,F-3,x,F-10,x+18,F-3);if(k===3)bx(x-22,F-100,44,54);else bx(x-22,F-43,44,8);man(x,F-46,[[0,-72],[0,0],[-24,-40,-38,-54],[24,-40,38,-54],[-12,-2,-14,k===1?34:30],[12,-2,14,k===1?34:30]]);if(k===3)bx(x-22,F-98,44,50)}for(const m of[-1,1]){const a=b*Math.PI/2;ln(x+m*56,F-60+(b&1)*8,x+m*48,F-46+(b&1)*8,x+m*36,F-38+(b&1)*8)}plantpot(440)})}
+for(const k in OFFICE){const q=OFFICE[k];WILD[k]={x:1150,go:b=>{bx(1000,0,500,FY,W,0);c.save();c.translate(1000,0);ln(0,22,500,22);for(const x of[60,350]){bx(x,22,90,11);if(x<99||b%48!==5&&b%48!==7)ln(x+8,28,x+82,28)}wall();q.go(b%q.len);c.restore()}}}
 // a souvenir from each finished story, on top of the bookshelf
 const SOUVENIR={beanstalk:(x,y)=>oval(x,y-9,6,9),time:(x,y)=>shape([[x-6,y-20],[x+6,y-20],[x-6,y],[x+6,y]]),deep:(x,y)=>ci(x,y-7,7),mountain:(x,y)=>{ln(x-4,y,x-4,y-26);shape([[x-4,y-26],[x+8,y-21],[x-4,y-15]])},moonshot:(x,y)=>shape([[x-8,y],[x-7,y-11],[x+2,y-15],[x+8,y-7],[x+7,y]]),drake:(x,y)=>shape([[x,y-20],[x+7,y-12],[x,y],[x-7,y-12]]),champ:(x,y)=>shape([[x-7,y-20],[x+7,y-20],[x+2,y-7],[x+5,y],[x-5,y],[x-2,y-7]]),
  haunted:(x,y)=>{shape([[x-7,y],[x-8,y-21,x,y-21],[x+8,y-21,x+7,y]]);ci(x-2,y-13,1.5,B,0);ci(x+3,y-13,1.5,B,0)},west:(x,y)=>{shape([[x-10,y],[x+10,y],[x+6,y-4],[x-6,y-4]]);shape([[x-6,y-4],[x-5,y-15],[x+5,y-15],[x+6,y-4]])},tiny:(x,y)=>shape([[x-3,y-20],[x+3,y-20],[x+3,y-13],[x+8,y],[x-8,y],[x-3,y-13]]),
@@ -739,8 +783,8 @@ const leftovers=b=>{const{n,day}=st.project;if(!day)return;if(n==='moonshot'&&da
 for(const k in WILD)SP[k]=WILD[k].x;
 // the note he leaves on the front door while he's out: where he is and when he'll be back
 const FONT={A:'75755',E:'74647',H:'55755',K:'55655',L:'44447',O:'75557',P:'75744',R:'75655',S:'74717',U:'55557',W:'55577',0:'75557',1:'22222',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71111',8:'75757',9:'75717'};
-const NOTE={work:'WORK',shop:'SHOP',walk:'WALK',friends:'PALS'},note=()=>{const d=new Date(st.act.u),t=(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0'),q=RW/buf.width;bx(26,FY-164,74,60);
- [NOTE[st.act.k]||'',t].forEach((w,row)=>{const wide=[...w].reduce((a,m)=>a+(m===':'||m==='1'?4:8),-2)*q;let x=Math.round((63-wide/2)/q)*q;const y=Math.round((FY-157+row*26)/q)*q;c.fillStyle=B;
+const NOTE={work:'WORK',shop:'SHOP',walk:'WALK',friends:'PALS'},note=()=>{const d=new Date(st.act.back||st.act.u),t=(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0'),q=RW/buf.width;bx(26,FY-164,74,60);
+ [NOTE[st.act.k]||'WORK',t].forEach((w,row)=>{const wide=[...w].reduce((a,m)=>a+(m===':'||m==='1'?4:8),-2)*q;let x=Math.round((63-wide/2)/q)*q;const y=Math.round((FY-157+row*26)/q)*q;c.fillStyle=B;
   for(const m of w){const g=m===':'?'04040':FONT[m],thin=m===':'||m==='1';for(let i=0;i<5;i++)for(let j=0;j<3;j++)if(thin?j===0&&(m==='1'||i%2):+g[i]&(4>>j))c.fillRect(x+j*2*q,y+i*2*q,2*q,2*q);x+=(thin?4:8)*q}})};
 function draw(){const k=K(),here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY,b=beat%LOOP,pf=b&1;
  const rm=look>=0?look:roomAt(vis.x);
@@ -749,7 +793,7 @@ function draw(){const k=K(),here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY
  // walls between the rooms, with open doorways
  for(let i=1;i<ROOMS;i++)bx(RW*i-12,0,24,F-190,B,0);
  // kitchen: front door, counter + sink, fridge
- const open=k==='door'&&here||pal.on&&pal.x<112||vis.on&&vis.x<112,duo=here&&VISIT[k]?VISIT[k](b):0;bx(24,F-178,78,178);if(open){c.beginPath();c.moveTo(24,F-178);c.lineTo(6,F-186);c.lineTo(6,F);c.lineTo(24,F);c.fillStyle=W;c.fill();c.stroke()}else ci(92,F-84,5,B,0);if(!vis.on)note();
+ const open=k==='door'&&here||pal.on&&pal.x<112||vis.on&&vis.x<112,duo=here&&VISIT[k]?VISIT[k](b):0;bx(24,F-178,78,178);if(open){c.beginPath();c.moveTo(24,F-178);c.lineTo(6,F-186);c.lineTo(6,F);c.lineTo(24,F);c.fillStyle=W;c.fill();c.stroke()}else ci(92,F-84,5,B,0);if(!vis.on||st.act.back)note();
  bx(250,F-66,146,66);bx(244,F-76,158,12);ln(323,F-64,323,F);ln(356,F-76,356,F-98,336,F-98,336,F-90);
 // window right over the sink and as wide as the countertop, with the plant on its sill
  if((!vis.on||vis.x>=150)&&!(k==='maneater'&&here))houseplant(148,F);phone(k==='ring'&&here,k==='talk'&&here);
@@ -813,17 +857,17 @@ function draw(){const k=K(),here=vis.on&&settled(),asleep=k==='sleep'&&here,F=FY
 
 // ---------- page
 let speed=0,acc=0,last=0,sn=-1,ui=0;const SAY={sleep:'Asleep.',cook:'Cooking.',ufo:'Getting abducted.',portal:'Falling through portals.',potion:'Trying some potions.',ceiling:'Walking on the ceiling.',clones:'Dancing with his clones.',jetpack:'Flying his jetpack.',surf:'Surfing in the bedroom.',trampoline:'Doing backflips.',cannon:'Being a human cannonball.',skate:'Skateboarding.',dino:'Riding a dinosaur.',robot:'Building a robot.',ghost:'Making friends with a ghost.',levitate:'Lifting the couch with his mind.',storm:'Stuck under a storm cloud.',fishing:'Fishing in the sink.',flambe:'Cooking with a lot of fire.',ninja:'Slicing fruit with a sword.',weights:'Lifting something very heavy.',dj:'DJing.',rocket:'Launching a rocket.',moon:'Walking on the moon.',pirate:'Being a pirate.',tornado:'Caught in a tornado.',carpet:'Riding a magic carpet.',balloons:'Floating away with balloons.',fireworks:'Setting off fireworks.',spy:'On a secret mission.',dragon:'Fighting a dragon.',kangaroo:'Boxing a kangaroo.',penguin:'Dancing with a penguin.',egg:'Hatching a giant egg.',snake:'Charming a snake.',moles:'Whacking moles.',snowman:'Building a snowman.',maneater:'Getting eaten by his plant.',dunk:'Slam dunking.',bowling:'Bowling in the living room.',kart:'Racing a go-kart.',circus:'Juggling on a giant ball.',wheel:'Running in a hamster wheel.',treasure:'Digging for treasure.',popcorn:'Making too much popcorn.',pancake:'Flipping a pancake.',dance:'Dancing.',magic:'Doing a magic trick.',balloon:'Blowing up a balloon.',boxing:'Shadow boxing.',handstand:'Doing a handstand.',yoyo:'Playing with a yo-yo.',jumprope:'Jumping rope.',hula:'Hula hooping.',bubbles:'Blowing bubbles.',knock:'Someone is at the door.',door:'The pizza is here.',rap:'Someone is at the door.',greet:'A friend is here!',chat:'Talking with a friend.',catch:'Playing catch with a friend.',party:'Dancing with a friend.',bye:'Saying goodbye.',pizza:'Eating pizza on the sofa.',guitar:'Playing guitar.',sweep:'Sweeping.',meditate:'Meditating.',plane:'Flying a paper plane.',pushups:'Doing push-ups.',stretch:'Stretching.',juggle:'Juggling.',coffee:'Having coffee by the window.',ring:'The phone is ringing.',talk:'On the phone.',dinner:'Eating on the sofa.',doze:'Fell asleep on the sofa.',browse:'Picking a book.',couch:'Reading on the sofa.',upright:'Reading on the sofa.',shower:'In the bathroom.',water:'Watering the plant.',snack:'Having a midnight snack.',idle:'Home.'};
-for(const n in STORY)STORY[n].days.forEach((d,i)=>d.forEach((q,j)=>SAY[n+'-'+i+'-'+j]=q.say));
+for(const n in STORY)STORY[n].days.forEach((d,i)=>d.forEach((q,j)=>SAY[n+'-'+i+'-'+j]=q.say));for(const k in OFFICE)SAY[k]=OFFICE[k].say;
 const press=(id,a,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',+b.dataset[a]===v)};
 const OUT={work:'At work',shop:'Out shopping',walk:'Out for a walk',friends:'Out with friends'},time=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.act.out&&!vis.on?`${OUT[st.act.k]} until ${time(st.act.u)}.`:vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[K()]}`;
+const panel=()=>$('now').textContent=`${D().toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${st.act.out&&!vis.on?`${OUT[st.act.k]} until ${time(st.act.back||st.act.u)}.`:vis.flick?(wantLit()?'Turning the light on.':'Turning the light off.'):!settled()?'Walking.':SAY[K()]}`;
 // live his life from the beginning up to now
 const relive=()=>{R=mul(LIFE);st=fresh(BIRTH);catchUp()},catchUp=()=>{while(st.t+5*MIN<=Date.now())tick()};
 $('rooms').onclick=e=>{const b=e.target.closest('button');if(b){press('rooms','r',look=+b.dataset.r);draw()}};
 $('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;if(!v&&speed){relive();snapHere()}if($('show').value){$('show').value='';telling=null;relive();snapHere()}speed=v;press('speeds','v',v);panel()};
 // pick anything he does and watch it now. His real life goes on where it is when you go back
 {const o=document.createElement('optgroup');o.label='Whole stories';for(const n in STORY)o.append(new Option(STORY[n].name,'story:'+n));$('show').append(o)}
-for(const g of[['Wild',WILDS],['Everyday',[...HOBBIES.filter(k=>!WILDS.includes(k)),'cook','dinner','pizza','talk','chat','catch','party','couch','upright','doze','shower','water','snack','sleep']]]){const o=document.createElement('optgroup');o.label=g[0];for(const k of g[1])o.append(new Option(SAY[k].slice(0,-1),k));$('show').append(o)}
+for(const g of[['At the office',Object.keys(OFFICE)],['Wild',WILDS],['Everyday',[...HOBBIES.filter(k=>!WILDS.includes(k)),'cook','dinner','pizza','talk','chat','catch','party','couch','upright','doze','shower','water','snack','sleep']]]){const o=document.createElement('optgroup');o.label=g[0];for(const k of g[1])o.append(new Option(SAY[k].slice(0,-1),k));$('show').append(o)}
 // a whole story plays one chapter after another, each for at least 12 seconds
 let telling=null;const nextChapter=()=>{const[n,i,j]=st.act.k.split('-'),{len}=STORY[n].days[i][j];if(beat>=(len<24?len*2:len)){st.act.k=telling[(telling.indexOf(st.act.k)+1)%telling.length];beat=0}};
 $('show').onchange=e=>{const k=e.target.value;speed=0;press('speeds','v',0);relive();telling=k.startsWith('story:')?chapters(k.slice(6)):null;if(k)st.act={k:telling?telling[0]:k,from:st.t,u:Infinity,pre:[]};snapHere();beat=0;look=-1;press('rooms','r',-1);draw();panel()};
@@ -831,7 +875,7 @@ const snapHere=()=>{st.act.pre=[];snap()};
 function frame(t){const dt=Math.min(.1,(t-last)/1e3||0);last=t;if(speed){if(ready())acc+=dt*speed*(st.act.out||st.act.k==='sleep'?5:1);while(acc>=1&&ready()){acc--;tick()}}else if(st.act.u<Infinity&&Date.now()-st.t>=5*MIN)catchUp();
  const s=Math.floor(t/BEAT);if(s!==sn){sn=s;beat++;sky=s;const was=held;if(speed>2)st.act.pre=[];step(speed>2?PACE*6:PACE);if(was&&!held||!ready()&&settled()&&!held)beat=0;if(telling)nextChapter();draw()}if(t-ui>400){ui=t;panel()}requestAnimationFrame(frame)}
 function start(){
- if(RENDER){const rc=$('room'),T=Math.floor(NOW()/3e5)*3e5;let kitchen;const mark=()=>room?'':vis.lit?'kitchen':'night',shot=l=>{sky++;draw();kitchen[l].push(mark());return rc.toDataURL('image/png')};rc.width=1024;rc.height=758;look=-1;
+ if(RENDER){const rc=$('room'),T=Math.floor(NOW()/3e5)*3e5;let kitchen;const mark=()=>room&&!st.act.office?'':vis.lit?'kitchen':'night',shot=l=>{sky++;draw();kitchen[l].push(mark());return rc.toDataURL('image/png')};rc.width=1024;rc.height=758;look=-1;
   if(P.has('tour')){
    // beta mode: he stays home and does everything he can do, back to back, ending where he started so it loops
    const pose=R()<.5?'couch':'upright',loop=[],add=()=>loop.push(shot('loop')),act=k=>{st={...st,act:{k,u:Infinity,pre:[]}}};clock=NOW();kitchen={intro:[],loop:[]};st=fresh(T);R=mul(LIFE);act('sleep');snap();st.plant={g:3,w:10};
